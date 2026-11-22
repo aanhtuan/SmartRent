@@ -1,10 +1,18 @@
+import { getAccessToken } from './client';
 import { apiClient } from './client';
 import { MediaFile } from '../types';
 
 export const mediaApi = {
+  download: async (id:string):Promise<Blob> => {
+    const token=getAccessToken();
+    const base=(import.meta.env.VITE_API_BASE_URL??'').replace(/\/$/,'');
+    const response=await fetch(`${base}/api/media/${id}`,{headers:token?{Authorization:`Bearer ${token}`}:{}});
+    if(!response.ok)throw new Error('Không có quyền truy cập ảnh hoặc ảnh không còn tồn tại.');
+    return response.blob();
+  },
   upload: async (
     file: File,
-    targetType: 'MAINTENANCE' | 'ROOM' | 'PROPERTY',
+    targetType: 'MAINTENANCE' | 'ROOM' | 'PROPERTY' | 'CONTRACT' | 'INVOICE',
     targetId?: string
   ): Promise<MediaFile> => {
     const formData = new FormData();
@@ -34,7 +42,7 @@ export const mediaApi = {
   },
 
   listByTarget: async (
-    targetType: 'MAINTENANCE' | 'ROOM' | 'PROPERTY',
+    targetType: 'MAINTENANCE' | 'ROOM' | 'PROPERTY' | 'CONTRACT' | 'INVOICE',
     targetId: string
   ): Promise<MediaFile[]> => {
     return mediaApi.list(targetType, targetId);

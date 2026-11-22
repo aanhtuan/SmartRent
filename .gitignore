@@ -3,3 +3,10 @@
 !.env.example
 .local/
 .vscode/settings.json
+
+# Local credentials, uploaded files and generated Python cache
+/ACCOUNT.md
+/uploads/
+/backend/uploads/
+__pycache__/
+*.pyc

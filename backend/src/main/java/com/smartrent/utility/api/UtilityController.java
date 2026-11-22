@@ -63,7 +63,13 @@ public class UtilityController {
       BigDecimal waterAmount,
       BigDecimal servicesAmount,
       BigDecimal totalUtilityAmount,
-      Instant createdAt) {}
+      Instant createdAt,
+      BigDecimal electricityRate,
+      BigDecimal waterRate,
+      BigDecimal internetFee,
+      BigDecimal garbageFee,
+      BigDecimal otherFees,
+      UUID recordedBy) {}
 
   private TariffView tariffView(ServiceTariff t) {
     return new TariffView(
@@ -94,7 +100,13 @@ public class UtilityController {
         r.waterAmount,
         r.servicesAmount,
         r.totalUtilityAmount,
-        r.createdAt);
+        r.createdAt,
+        r.electricityRate,
+        r.waterRate,
+        r.internetFee,
+        r.garbageFee,
+        r.otherFees,
+        r.recordedBy);
   }
 
   @GetMapping("/api/properties/{propertyId}/tariffs")

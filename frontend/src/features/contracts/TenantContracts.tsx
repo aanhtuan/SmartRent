@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom';
+import { ContractResidents } from './ContractResidents';
+import { ContractLifecycle } from './ContractLifecycle';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { contractApi } from '../../shared/api';
@@ -96,8 +99,12 @@ export const TenantContracts: React.FC = () => {
 
                 <div className="mt-4 pt-3 border-t border-border flex items-center gap-2 text-xs text-ink-muted">
                   <ShieldCheck className="w-4 h-4 text-primary" />
-                  <span>Hợp đồng có hiệu lực pháp lý theo quy định của SmartRent</span>
+                  <span>Theo dõi trạng thái xác nhận và bàn giao của hợp đồng</span>
                 </div>
+                <button className="mt-3 border rounded p-2" onClick={()=>setSelectedPrintContract(c)}>Xem văn bản / Ký hợp đồng</button>
+                <Link className="text-link mt-4 inline-flex min-h-11 items-center text-sm" to={`/cases/contract/${c.id}`}>Mở hồ sơ, trao đổi & quyết toán</Link>
+                <ContractLifecycle contract={c} owner={false}/>
+                  <ContractResidents contract={c} owner={false}/>
               </Card>
             );
           })}

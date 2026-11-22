@@ -2,6 +2,7 @@ import { apiClient } from './client';
 import { Notification, NotificationFilterParams, PageResponse } from '../types';
 
 export const notificationApi = {
+  markAsUnread: (id:string) => apiClient<Notification>(`/api/notifications/${id}`,{method:"PATCH",body:JSON.stringify({read:false})}),
   list: async (params?: NotificationFilterParams): Promise<PageResponse<Notification>> => {
     return apiClient<PageResponse<Notification>>('/api/notifications', {
       method: 'GET',

@@ -13,3 +13,5 @@
 | [notification-api.md](notification-api.md) | Notifications. |
 
 Common error envelope and architecture/AI guardrails are defined in [Chapter 5.5 API Design](../../docs/chapter-05-software-architecture/05-api-design.md). All protected endpoints authorize at backend; the AI provider has no direct API or database access.
+
+Current internal operations extension: [coordination, contract/finance and synthetic AI](internal-operations-api.md), approved 17/11/2026.

@@ -1,5 +1,7 @@
 # SmartRent agent instructions
 
+> **Phạm vi hiện hành — 17/11/2026, bản vận hành:** [Hệ thống nội bộ](docs/internal-baseline.md) và [kế hoạch vận hành được chủ dự án duyệt](docs/internal-operations-plan.md). Không đăng ký công khai hoặc marketplace. Chủ dự án đã cho phép AI Gemini `gemma-4-26b-a4b-it` đọc ngữ cảnh dữ liệu thật qua backend có kiểm tra quyền; cần `SMARTRENT_GEMINI_ENABLED=true` và `SMARTRENT_AI_REAL_DATA_APPROVED=true`, giữ data mode real. AI không truy cập SQL trực tiếp hoặc tự thay đổi nghiệp vụ. Bản này thay quyết định loại AI khỏi MVP trước đó; các phần trái phạm vi được giữ làm lịch sử.
+
 ## Approved baseline
 
 - Keep Modular Monolith + Layered Architecture + REST API + PostgreSQL + AI Integration Boundary. The backend is one deployable; do not introduce microservices or replace the approved stack.
@@ -37,7 +39,7 @@
 - Put transaction boundaries in application services. Keep persistence details module-owned; avoid lazy serialization and check N+1 behavior for affected queries.
 - Use Flyway for schema evolution. Do not use Hibernate automatic schema updates in deployed environments. Do not alter migrations already applied to a shared environment.
 - Preserve history and enforce approved FK/unique/check invariants. Do not invent cascade deletion, overlap, occupancy or billing rules to fill documentation gaps.
-- Publish notification events only after successful business commit. In-process events do not guarantee durable delivery; escalate that requirement before adding an outbox or promising recovery.
+- Persist in-app notifications in the business transaction through the public Notification module interface; emit UI update signals only after commit. Reload reads durable notifications. SSE is best effort and does not replace stored state.
 
 ## AI boundary and fallback
 

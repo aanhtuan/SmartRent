@@ -24,6 +24,15 @@ public class MaintenanceQueries {
   }
 
   @Transactional(readOnly = true)
+  public java.time.Instant awaitingSince(Maintenance m) {
+    return repo.history(m.id).stream()
+        .filter(h -> h.status().equals("AWAITING_CONFIRMATION"))
+        .map(h -> h.createdAt())
+        .max(java.util.Comparator.naturalOrder())
+        .orElse(m.updatedAt);
+  }
+
+  @Transactional(readOnly = true)
   public boolean open(UUID room) {
     return repo.open(room);
   }
@@ -48,7 +57,7 @@ public class MaintenanceQueries {
       com.smartrent.shared.application.Inputs.choice(priority, "LOW", "MEDIUM", "HIGH");
     if (status != null)
       com.smartrent.shared.application.Inputs.choice(
-          status, "PENDING", "PROCESSING", "COMPLETED", "CANCELLED");
+          status, "PENDING", "PROCESSING", "AWAITING_CONFIRMATION", "COMPLETED", "CANCELLED");
     return new PageResponse<>(
         repo.filtered(
             a.id(), a.landlord(), room, status, priority, PageResponse.offset(page, size), size),

@@ -36,9 +36,8 @@ public class UtilityService {
 
   @Transactional(readOnly = true)
   public ServiceTariff getTariff(UUID propertyId, Actor actor) {
-    if (actor.landlord()) {
-      properties.owned(propertyId, actor);
-    }
+    actor.requireLandlord();
+    properties.owned(propertyId, actor);
     var t = repo.findTariffByProperty(propertyId);
     if (t == null) {
       t = new ServiceTariff();
@@ -63,11 +62,16 @@ public class UtilityService {
       Actor actor) {
     properties.owned(propertyId, actor);
 
-    if (elecRate == null || elecRate.compareTo(BigDecimal.ZERO) < 0
-        || waterRate == null || waterRate.compareTo(BigDecimal.ZERO) < 0
-        || internetFee == null || internetFee.compareTo(BigDecimal.ZERO) < 0
-        || garbageFee == null || garbageFee.compareTo(BigDecimal.ZERO) < 0
-        || otherFees == null || otherFees.compareTo(BigDecimal.ZERO) < 0) {
+    if (elecRate == null
+        || elecRate.compareTo(BigDecimal.ZERO) < 0
+        || waterRate == null
+        || waterRate.compareTo(BigDecimal.ZERO) < 0
+        || internetFee == null
+        || internetFee.compareTo(BigDecimal.ZERO) < 0
+        || garbageFee == null
+        || garbageFee.compareTo(BigDecimal.ZERO) < 0
+        || otherFees == null
+        || otherFees.compareTo(BigDecimal.ZERO) < 0) {
       throw ApiFailure.invalid();
     }
 
@@ -107,7 +111,8 @@ public class UtilityService {
       BigDecimal oldWater,
       BigDecimal newWater,
       Actor actor) {
-    var room = rooms.owned(roomId, actor);
+    actor.requireLandlord();
+    var room = rooms.lock(roomId, actor);
     var contract = contracts.visible(contractId, actor);
 
     if (!contract.roomId.equals(roomId)) {
@@ -119,12 +124,16 @@ public class UtilityService {
     if (recordedDate == null) {
       throw ApiFailure.invalid();
     }
-    if (oldElec == null || oldElec.compareTo(BigDecimal.ZERO) < 0
-        || newElec == null || newElec.compareTo(oldElec) < 0) {
+    if (oldElec == null
+        || oldElec.compareTo(BigDecimal.ZERO) < 0
+        || newElec == null
+        || newElec.compareTo(oldElec) < 0) {
       throw ApiFailure.invalid();
     }
-    if (oldWater == null || oldWater.compareTo(BigDecimal.ZERO) < 0
-        || newWater == null || newWater.compareTo(oldWater) < 0) {
+    if (oldWater == null
+        || oldWater.compareTo(BigDecimal.ZERO) < 0
+        || newWater == null
+        || newWater.compareTo(oldWater) < 0) {
       throw ApiFailure.invalid();
     }
 
@@ -135,17 +144,41 @@ public class UtilityService {
     var elecAmount = elecDelta.multiply(tariff.electricityRate).setScale(0, RoundingMode.HALF_UP);
     var waterAmount = waterDelta.multiply(tariff.waterRate).setScale(0, RoundingMode.HALF_UP);
     var servicesAmount =
-        tariff.internetFee.add(tariff.garbageFee).add(tariff.otherFees).setScale(0, RoundingMode.HALF_UP);
+        tariff
+            .internetFee
+            .add(tariff.garbageFee)
+            .add(tariff.otherFees)
+            .setScale(0, RoundingMode.HALF_UP);
     var total = elecAmount.add(waterAmount).add(servicesAmount);
 
-    var reading = repo.findReadingByContractAndPeriod(contractId, billingPeriod);
-    if (reading == null) {
-      reading = new MeterReading();
-      reading.propertyId = room.propertyId;
-      reading.roomId = roomId;
-      reading.contractId = contractId;
-      reading.billingPeriod = billingPeriod;
+    if (billingPeriod.isAfter(contract.endDate)
+        || billingPeriod.plusMonths(1).minusDays(1).isBefore(contract.startDate))
+      throw ApiFailure.state();
+    var existing = repo.findReadingByContractAndPeriod(contractId, billingPeriod);
+    if (existing != null) {
+      if (existing.oldElectricityKwh.compareTo(oldElec) == 0
+          && existing.newElectricityKwh.compareTo(newElec) == 0
+          && existing.oldWaterM3.compareTo(oldWater) == 0
+          && existing.newWaterM3.compareTo(newWater) == 0
+          && existing.recordedDate.equals(recordedDate)) return existing;
+      throw ApiFailure.conflict();
     }
+    var previous = repo.findLatestReadingByRoom(roomId);
+    if (previous != null
+        && (!billingPeriod.isAfter(previous.billingPeriod)
+            || oldElec.compareTo(previous.newElectricityKwh) != 0
+            || oldWater.compareTo(previous.newWaterM3) != 0)) throw ApiFailure.state();
+    var reading = new MeterReading();
+    reading.propertyId = room.propertyId;
+    reading.roomId = roomId;
+    reading.contractId = contractId;
+    reading.billingPeriod = billingPeriod;
+    reading.electricityRate = tariff.electricityRate;
+    reading.waterRate = tariff.waterRate;
+    reading.internetFee = tariff.internetFee;
+    reading.garbageFee = tariff.garbageFee;
+    reading.otherFees = tariff.otherFees;
+    reading.recordedBy = actor.id();
     reading.recordedDate = recordedDate;
     reading.oldElectricityKwh = oldElec;
     reading.newElectricityKwh = newElec;

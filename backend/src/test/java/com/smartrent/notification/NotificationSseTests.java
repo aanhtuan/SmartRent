@@ -57,6 +57,7 @@ class NotificationSseTests {
     NotificationStreamService mockStream = mock(NotificationStreamService.class);
     NotificationService svc = new NotificationService(repo, writer, mockStream);
 
+    svc.persistNotice(notice);
     svc.onNotice(notice);
 
     verify(writer).write(notice);

@@ -1,6 +1,6 @@
 export type AssetCondition = 'EXCELLENT' | 'GOOD' | 'FAIR' | 'DAMAGED';
 
-export type DepositStatus = 'HELD' | 'REFUNDED' | 'DEDUCTED';
+export type DepositStatus = 'HELD' | 'REFUNDED' | 'DEDUCTED' | 'TRANSFERRED';
 
 export interface Deposit {
   id: string;

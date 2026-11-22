@@ -6,6 +6,12 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 public class MeterReading {
+  public BigDecimal electricityRate;
+  public BigDecimal waterRate;
+  public BigDecimal internetFee;
+  public BigDecimal garbageFee;
+  public BigDecimal otherFees;
+  public UUID recordedBy;
   public UUID id;
   public UUID propertyId;
   public UUID roomId;

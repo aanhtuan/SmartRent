@@ -53,7 +53,7 @@ class ContractSignatureTests {
     events = mock(ApplicationEventPublisher.class);
 
     service =
-        new ContractService(repo, access, queries, rooms, tenants, billing, clock, events);
+        new ContractService(repo, access, queries, rooms, tenants, billing, clock, events, java.util.List.of());
 
     sampleContract = new Contract();
     sampleContract.id = contractId;
@@ -62,6 +62,8 @@ class ContractSignatureTests {
     sampleContract.startDate = LocalDate.of(2026, 11, 1);
     sampleContract.endDate = LocalDate.of(2027, 11, 1);
     sampleContract.status = "ACTIVE";
+    sampleContract.legacyActivation=true;
+    when(access.visible(eq(contractId),any())).thenReturn(sampleContract);
 
     when(repo.find(contractId, true)).thenReturn(sampleContract);
     when(repo.save(any(Contract.class))).thenAnswer(inv -> inv.getArgument(0));

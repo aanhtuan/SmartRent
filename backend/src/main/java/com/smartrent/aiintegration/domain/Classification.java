@@ -15,7 +15,7 @@ public record Classification(
                 "INTERNET",
                 "AIR_CONDITIONER",
                 "FURNITURE",
-                "CLEANING",
+                "CLEANING", "NOISE", "SECURITY",
                 "OTHER")
             .contains(category)
         || !Set.of("LOW", "MEDIUM", "HIGH").contains(priority)

@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../shared/context/AuthContext';
 import { authApi } from '../../shared/api';
-import { Button, Input, Select } from '../../shared/components/ui';
+import { Button, Input } from '../../shared/components/ui';
 import { Building2, UserPlus, AlertCircle } from 'lucide-react';
-import { AccountRole, ApiError } from '../../shared/types';
+import { ApiError } from '../../shared/types';
 
 export const RegisterPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -12,7 +12,6 @@ export const RegisterPage: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [role, setRole] = useState<AccountRole>('TENANT');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -43,7 +42,6 @@ export const RegisterPage: React.FC = () => {
       await authApi.register({
         email: email.trim(),
         password,
-        role,
         full_name: fullName.trim(),
         phone_number: phoneNumber.trim() || undefined,
       });
@@ -74,7 +72,7 @@ export const RegisterPage: React.FC = () => {
         </div>
         <h2 className="text-3xl font-bold tracking-tight text-ink">Đăng ký tài khoản</h2>
         <p className="mt-2 text-sm text-ink-secondary">
-          Tạo tài khoản SmartRent để bắt đầu quản lý hoặc thuê phòng trọ.
+          Đăng ký tài khoản khách thuê. Tài khoản chủ trọ được cấp riêng.
         </p>
       </div>
 
@@ -113,16 +111,6 @@ export const RegisterPage: React.FC = () => {
               placeholder="0912 345 678"
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value)}
-            />
-
-            <Select
-              label="Bạn tham gia với vai trò"
-              value={role}
-              onChange={(e) => setRole(e.target.value as AccountRole)}
-              options={[
-                { value: 'TENANT', label: 'Khách thuê phòng (Tenant)' },
-                { value: 'LANDLORD', label: 'Chủ nhà trọ / Quản lý (Landlord)' },
-              ]}
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

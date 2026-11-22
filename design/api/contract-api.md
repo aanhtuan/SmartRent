@@ -1,5 +1,7 @@
 # Contract API
 
+> Current RP2-20261117 implementation extension: [rental platform API](rental-platform-api.md). New contract creation uses DRAFT plus explicit confirmation/deposit/handover activation. Earlier ACTIVE lifecycle descriptions below document the retained legacy flow; they do not bypass new activation gates.
+
 > Sprint 0 revision: see the [decision baseline](../../docs/sprint-0-decisions.md). New ownership/lifecycle/billing/preview policies are working baseline until the named review gate passes; this document is a design artifact, not implemented behavior. Canonical FR IDs follow Requirement Analysis.
 
 All endpoints require Bearer authentication. Manager/Landlord is scoped to the property containing the contract room. Tenant can only read contracts whose `tenant_profile.user_id` is the caller.
@@ -27,3 +29,12 @@ and no later than its previous end_date; omission selects today. Cancelling a
 future contract sets TERMINATED while retaining its original dates. Terminal or
 effectively expired contracts cannot reactivate or edit dates. Existing bills are
 preserved; non-termination date edits may not exclude existing billing months.
+
+## Local operations agreement fields — 2026-11-17
+
+Contract create/view includes `monthly_rent` and `deposit_amount` (whole VNĐ,
+0–1,000,000,000,000). Frontend requires both on new agreements. Nullable API
+fields preserve old clients and unknown historical agreements; no automatic
+price backfill. Values are snapshots; changing room price cannot rewrite them.
+Deposit agreement does not mean money collected: record the deposit separately.
+Contract views also expose the caller-authorized stored signature/timestamps.

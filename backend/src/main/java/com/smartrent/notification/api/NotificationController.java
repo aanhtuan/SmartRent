@@ -65,7 +65,7 @@ public class NotificationController {
 
   @PatchMapping("/{id}")
   Object read(@PathVariable UUID id, @RequestBody Patch b) {
-    if (!Boolean.TRUE.equals(b.read())) throw ApiFailure.invalid();
-    return view(service.read(Actor.current(), id));
+    if (b.read()==null) throw ApiFailure.invalid();
+    return view(b.read()?service.read(Actor.current(),id):service.unread(Actor.current(),id));
   }
 }

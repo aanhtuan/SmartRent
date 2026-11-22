@@ -5,6 +5,8 @@ export type MaintenanceCategory =
   | 'AIR_CONDITIONER'
   | 'FURNITURE'
   | 'CLEANING'
+  | 'NOISE'
+  | 'SECURITY'
   | 'OTHER';
 
 export type MaintenancePriority = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -16,7 +18,7 @@ export type AiClassificationStatus =
   | 'INVALID'
   | 'UNAVAILABLE';
 
-export type MaintenanceStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'CANCELLED';
+export type MaintenanceStatus = 'PENDING' | 'PROCESSING' | 'AWAITING_CONFIRMATION' | 'COMPLETED' | 'CANCELLED';
 
 export interface Classification {
   category: MaintenanceCategory;
@@ -41,6 +43,8 @@ export interface MaintenancePreviewResponse {
 }
 
 export interface MaintenanceCreateRequest {
+  category?: MaintenanceCategory;
+  priority?: MaintenancePriority;
   room_id: string;
   original_description: string;
   submission_key: string;
@@ -48,7 +52,10 @@ export interface MaintenanceCreateRequest {
 }
 
 export interface MaintenanceStatusUpdateRequest {
-  status: 'PROCESSING' | 'COMPLETED' | 'CANCELLED';
+  submission_key?: string;
+  status: 'PROCESSING' | 'AWAITING_CONFIRMATION' | 'COMPLETED' | 'CANCELLED';
+  completion_note?: string;
+  revision?: number;
   cancellation_reason?: string | null;
 }
 
@@ -57,6 +64,8 @@ export interface MaintenanceClassifyRequest {
 }
 
 export interface Maintenance {
+  workflow_revision?: number;
+  completion_note?: string|null;
   id: string;
   room_id: string;
   original_description: string;

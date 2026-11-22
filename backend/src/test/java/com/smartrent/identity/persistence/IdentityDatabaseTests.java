@@ -67,7 +67,7 @@ class IdentityDatabaseTests {
 
   @Test
   void migratesLatestSchemaAndKeepsIdentityAndHttpBoundary() throws Exception {
-    assertThat(flyway.info().current().getVersion().toString()).isEqualTo("9");
+    assertThat(flyway.info().current().getVersion().toString()).isEqualTo("29");
     try (var connection = application();
         var statement = connection.createStatement()) {
       try (var rs =
@@ -84,6 +84,8 @@ class IdentityDatabaseTests {
                 "role",
                 "is_active",
                 "provisioned_by_user_id",
+                "full_name",
+                "phone_number",
                 "created_at",
                 "updated_at");
       }

@@ -29,8 +29,8 @@ export interface BenchmarkResponse {
   provider: string;
   pii_redaction_enabled: boolean;
   rate_limit_per_minute: number;
-  accuracy_rate: number;
-  safety_score: number;
+  accuracy_rate: number|null;
+  safety_score: number|null;
   benchmark_cases: BenchmarkCase[];
 }
 

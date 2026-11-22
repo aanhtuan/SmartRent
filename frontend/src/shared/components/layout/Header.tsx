@@ -3,6 +3,7 @@ import { Menu, Bell, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { notificationApi } from '../../api';
+import { useLocation } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { ProfileModal } from '../../../features/auth/ProfileModal';
 import { useNotificationsStream, StreamNotification } from '../../hooks/useNotificationsStream';
@@ -15,6 +16,8 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ onMenuToggle, title, subtitle }) => {
   const { user } = useAuth();
+  const {pathname}=useLocation();
+  const section=pathname.includes('utilities')?'Điện nước':pathname.includes('invoices')?'Hóa đơn & Công nợ':pathname.includes('properties')?'Nhà trọ':pathname.includes('rooms')?'Phòng trọ':pathname.includes('tenants')?'Khách thuê':pathname.includes('contracts')?'Hợp đồng':pathname.includes('maintenance')?'Sửa chữa & Phản ánh':pathname.includes('notifications')?'Thông báo':'Tổng quan';
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [liveAlert, setLiveAlert] = useState<string | null>(null);
 
@@ -38,20 +41,20 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle, title, subtitle })
 
   return (
     <>
-      <header className="h-16 bg-surface/90 backdrop-blur-md border-b border-border px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-30 transition-all">
+      <header className="h-20 shrink-0 bg-surface border-b border-border px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-30 transition-all">
         <div className="flex items-center gap-3">
           <button
             onClick={onMenuToggle}
-            className="p-2 -ml-2 rounded-control text-ink-muted hover:text-ink hover:bg-surface-subtle lg:hidden transition-colors"
+            className="p-3 -ml-2 rounded-control text-ink-muted hover:text-ink hover:bg-surface-subtle lg:hidden transition-colors"
             aria-label="Mở menu"
           >
             <Menu className="w-5 h-5" />
           </button>
-          {title && (
+          {(title || section) && (
             <div>
-              <h1 className="text-base sm:text-lg font-semibold text-ink tracking-tight flex items-center gap-2">
-                {title}
-              </h1>
+              <p className="text-sm sm:text-base font-semibold text-ink tracking-tight flex items-center gap-2">
+                {title || section}
+              </p>
               {subtitle && <p className="hidden sm:block text-xs text-ink-secondary">{subtitle}</p>}
             </div>
           )}
@@ -61,7 +64,7 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle, title, subtitle })
           {/* Notification bell */}
           <Link
             to="/notifications"
-            className="relative p-2 rounded-control text-ink-muted hover:text-ink hover:bg-surface-subtle transition-colors"
+            className="relative p-3 rounded-control text-ink-muted hover:text-ink hover:bg-surface-subtle transition-colors"
             aria-label="Thông báo"
           >
             <Bell className="w-5 h-5" />
@@ -76,20 +79,21 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle, title, subtitle })
           <button
             type="button"
             onClick={() => setIsProfileOpen(true)}
-            className="hidden sm:flex items-center gap-2 pl-2 border-l border-border hover:opacity-80 transition-opacity cursor-pointer"
+            aria-label="Xem hồ sơ và đổi mật khẩu"
+            className="flex items-center gap-2 min-h-11 pl-2 border-l border-border hover:opacity-80 transition-opacity cursor-pointer"
             title="Xem hồ sơ & Đổi mật khẩu"
           >
             <div className="w-7 h-7 rounded-full bg-surface-subtle border border-border flex items-center justify-center text-ink-secondary">
               <UserIcon className="w-3.5 h-3.5" />
             </div>
-            <span className="text-xs font-medium text-ink truncate max-w-[140px]">{user?.email}</span>
+            <span className="hidden sm:block text-sm font-medium text-ink truncate max-w-[140px]">{user?.email}</span>
           </button>
         </div>
       </header>
 
       {/* Real-time SSE alert banner */}
       {liveAlert && (
-        <div className="fixed top-20 right-6 z-50 bg-primary text-white text-xs px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 border border-primary/20 animate-in slide-in-from-top-2 duration-200">
+        <div role="status" className="fixed top-24 right-6 z-50 bg-primary text-white text-xs px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 border border-primary/20 animate-in slide-in-from-top-2 duration-200">
           <Bell className="w-3.5 h-3.5 text-accent" />
           <span>{liveAlert}</span>
         </div>

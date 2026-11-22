@@ -28,6 +28,8 @@ class JpaRoomAdapter implements RoomRepository {
     e.propertyId = v.propertyId;
     e.roomCode = v.roomCode;
     e.status = v.status;
+    e.maxOccupants=v.maxOccupants;
+    e.monthlyRent=v.monthlyRent; e.areaM2=v.areaM2; e.description=v.description; e.sourceUrl=v.sourceUrl; e.imageUrls=v.imageUrls;
     if (fresh) em.persist(e);
     em.flush();
     return model(e);
@@ -54,6 +56,8 @@ class JpaRoomAdapter implements RoomRepository {
     v.propertyId = e.propertyId;
     v.roomCode = e.roomCode;
     v.status = e.status;
+    v.maxOccupants=e.maxOccupants;
+    v.monthlyRent=e.monthlyRent; v.areaM2=e.areaM2; v.description=e.description; v.sourceUrl=e.sourceUrl; v.imageUrls=e.imageUrls;
     v.createdAt = e.createdAt;
     v.updatedAt = e.updatedAt;
     return v;

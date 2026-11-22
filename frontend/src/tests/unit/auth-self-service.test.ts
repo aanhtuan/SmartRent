@@ -28,7 +28,6 @@ describe('Auth Self-Service API Tests', () => {
     const result = await authApi.register({
       email: 'tenant.new@smartrent.test',
       password: 'password123',
-      role: 'TENANT',
       full_name: 'Tran Thi B',
       phone_number: '0987654321',
     });
@@ -38,7 +37,6 @@ describe('Auth Self-Service API Tests', () => {
       body: JSON.stringify({
         email: 'tenant.new@smartrent.test',
         password: 'password123',
-        role: 'TENANT',
         full_name: 'Tran Thi B',
         phone_number: '0987654321',
       }),

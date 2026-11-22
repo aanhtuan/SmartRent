@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Profile("!foundation-test")
 public class MaintenanceService {
   private final MaintenanceRepository repo;
+  private final com.smartrent.maintenance.persistence.MaintenanceCommandStore commands;
   private final MaintenanceQueries queries;
   private final RoomAccess rooms;
   private final TenantAccess tenants;
@@ -36,7 +37,9 @@ public class MaintenanceService {
       ContractQueries c,
       SubmissionDigest d,
       PreviewTokens p,
-      ApplicationEventPublisher e) {
+      ApplicationEventPublisher e,
+      com.smartrent.maintenance.persistence.MaintenanceCommandStore commands) {
+    this.commands = commands;
     repo = r;
     queries = q;
     this.rooms = rooms;
@@ -104,31 +107,123 @@ public class MaintenanceService {
     return new Submission(m, true);
   }
 
+  @Transactional
+  public Submission submitManual(
+      Actor actor, UUID room, String description, UUID key, String category, String priority) {
+    Inputs.choice(
+        category,
+        "ELECTRICITY",
+        "PLUMBING",
+        "INTERNET",
+        "AIR_CONDITIONER",
+        "FURNITURE",
+        "CLEANING",
+        "NOISE",
+        "SECURITY",
+        "OTHER");
+    Inputs.choice(priority, "LOW", "MEDIUM", "HIGH");
+    var result = submit(actor, room, description, key, null);
+    var m = result.value();
+    if (!result.created()) {
+      if (!java.util.Objects.equals(m.category, category)
+          || !java.util.Objects.equals(m.priority, priority)) throw ApiFailure.conflict();
+      return result;
+    }
+    m.category = category;
+    m.priority = priority;
+    return new Submission(repo.save(m), true);
+  }
+
+  @Transactional(readOnly = true)
+  public List<MaintenanceHistory> history(Actor actor, UUID id) {
+    queries.visible(id, actor);
+    return repo.history(id);
+  }
+
   private void repoLock(UUID creator) {
     repo.lockSubmissions(creator);
   }
 
   @Transactional
   public Maintenance status(Actor a, UUID id, String next, String reason) {
-    a.requireLandlord();
+    return status(a, id, next, reason, null);
+  }
+
+  @Transactional
+  public Maintenance command(
+      Actor a, UUID id, String next, String reason, Long revision, UUID key) {
+    var visible = queries.visible(id, a);
+    rooms.lockForTenancy(visible.roomId);
+    if (key == null) throw ApiFailure.invalid();
+    String digest = CommandDigest.of(next, reason, revision);
+    var old = commands.digest(id, a.id(), key);
+    if (old != null) {
+      if (!old.equals(digest)) throw ApiFailure.conflict();
+      return queries.visible(id, a);
+    }
+    var result = status(a, id, next, reason, revision);
+    commands.add(id, a.id(), key, digest);
+    return result;
+  }
+
+  @Transactional
+  public Maintenance status(Actor a, UUID id, String next, String reason, Long revision) {
     var old = queries.visible(id, a);
-    rooms.lock(old.roomId, a);
+    rooms.lockForTenancy(old.roomId);
     var m = repo.find(id, true);
-    Inputs.choice(next, "PROCESSING", "COMPLETED", "CANCELLED");
+    Inputs.choice(next, "PROCESSING", "AWAITING_CONFIRMATION", "COMPLETED", "CANCELLED");
+    // A retry of the immediately preceding command is harmless. An older command
+    // cannot undo subsequent work because its expected revision no longer matches.
+    if (revision != null && revision != m.workflowRevision) {
+      var h = repo.history(id);
+      var last = h.isEmpty() ? null : h.getLast();
+      if (revision + 1 == m.workflowRevision
+          && m.status.equals(next)
+          && last != null
+          && last.actorId().equals(a.id())
+          && Objects.equals(last.reason(), reason)) return m;
+      throw ApiFailure.conflict();
+    }
+    boolean owner = a.landlord();
     boolean allowed =
-        m.status.equals("PENDING") && next.equals("PROCESSING")
-            || m.status.equals("PROCESSING")
-                && (next.equals("COMPLETED") || next.equals("CANCELLED"));
-    if (!allowed) throw ApiFailure.state();
-    if (next.equals("CANCELLED")) Inputs.text(reason, 500);
-    else if (reason != null) throw ApiFailure.invalid();
+        owner
+                && m.status.equals("PENDING")
+                && (next.equals("PROCESSING") || next.equals("CANCELLED"))
+            || owner
+                && m.status.equals("PROCESSING")
+                && (next.equals("AWAITING_CONFIRMATION") || next.equals("CANCELLED"))
+            || !owner
+                && m.status.equals("AWAITING_CONFIRMATION")
+                && (next.equals("COMPLETED") || next.equals("PROCESSING"))
+            || !owner && m.status.equals("COMPLETED") && next.equals("PROCESSING");
+    if (!allowed) {
+      if (!owner && !Set.of("AWAITING_CONFIRMATION", "COMPLETED").contains(m.status))
+        throw new ApiFailure(403, "FORBIDDEN", "Chỉ chủ trọ tiếp nhận hoặc hủy yêu cầu.");
+      throw ApiFailure.state();
+    }
+    if ((next.equals("COMPLETED")
+            || next.equals("AWAITING_CONFIRMATION")
+            || (!owner && next.equals("PROCESSING")))
+        && revision == null) throw ApiFailure.conflict();
+    if (next.equals("CANCELLED")) {
+      Inputs.text(reason, 500);
+      m.cancellationReason = reason;
+    } else {
+      if (next.equals("AWAITING_CONFIRMATION") || (!owner && next.equals("PROCESSING")))
+        Inputs.text(reason, 1000);
+      if (next.equals("AWAITING_CONFIRMATION")) m.completionNote = reason;
+    }
+    m.actionNote = reason;
     m.status = next;
-    m.cancellationReason = reason;
+    m.workflowRevision++;
     m.updatedByUserId = a.id();
     m = repo.save(m);
     events.publishEvent(
         new BusinessNotice(
-            tenants.user(m.tenantProfileId), "MAINTENANCE_UPDATED", "maintenance_request", m.id));
+            owner ? tenants.user(m.tenantProfileId) : rooms.owner(m.roomId),
+            "MAINTENANCE_UPDATED",
+            "maintenance_request",
+            m.id));
     return m;
   }
 

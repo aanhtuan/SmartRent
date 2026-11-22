@@ -1,13 +1,18 @@
+import { Link } from 'react-router-dom';
+import { ContractResidents } from './ContractResidents';
+import { ContractLifecycle } from './ContractLifecycle';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { contractApi, tenantApi, propertyApi, roomApi } from '../../shared/api';
 import { Contract, ContractCreateRequest, ContractStatus } from '../../shared/types';
+import { DepositModal } from '../payments/DepositModal';
 import { ContractPrintModal } from './ContractPrintModal';
 import {
   Card,
   Button,
   Badge,
   Input,
+  Textarea,
   Select,
   Dialog,
   ConfirmDialog,
@@ -16,7 +21,7 @@ import {
   ErrorState,
   Pagination,
 } from '../../shared/components/ui';
-import { contractStatusMap, formatDate } from '../../shared/utils/format';
+import { contractStatusMap, formatDate, formatVND } from '../../shared/utils/format';
 import { FileText, Plus, Calendar, Ban, UserCheck, Printer } from 'lucide-react';
 
 export const ContractList: React.FC = () => {
@@ -32,6 +37,11 @@ export const ContractList: React.FC = () => {
   const [selectedRoomId, setSelectedRoomId] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [depositContractId, setDepositContractId] = useState<string | null>(null);
+  const [rent, setRent] = useState('');
+  const [deposit, setDeposit] = useState('0');
+  const [paymentDay,setPaymentDay]=useState('');
+  const [terms,setTerms]=useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
   const queryClient = useQueryClient();
@@ -56,14 +66,14 @@ export const ContractList: React.FC = () => {
   const { data: tenantsData } = useQuery({
     queryKey: ['tenants', 'all'],
     queryFn: () => tenantApi.list({ page: 1, page_size: 100 }),
-    enabled: isCreateOpen,
+    enabled: true,
   });
 
   // Fetch properties for creation dropdown
   const { data: propertiesData } = useQuery({
     queryKey: ['properties', 'all'],
     queryFn: () => propertyApi.list({ page: 1, page_size: 100 }),
-    enabled: isCreateOpen,
+    enabled: true,
   });
 
   // Fetch rooms for chosen property
@@ -110,6 +120,7 @@ export const ContractList: React.FC = () => {
     setSelectedRoomId('');
     setStartDate('');
     setEndDate('');
+    setRent(''); setDeposit('0');
     setFormError(null);
   };
 
@@ -128,7 +139,12 @@ export const ContractList: React.FC = () => {
       setFormError('Ngày bắt đầu không được lớn hơn ngày kết thúc hợp đồng.');
       return;
     }
+    if (!rent || !Number.isSafeInteger(Number(rent)) || Number(rent)<0 || !Number.isSafeInteger(Number(deposit)) || Number(deposit)<0) {
+      setFormError('Tiền thuê và tiền cọc phải là số nguyên VNĐ không âm.'); return;
+    }
     createMutation.mutate({
+      monthly_rent: Number(rent), deposit_amount: Number(deposit),
+      payment_day: paymentDay?Number(paymentDay):undefined,terms:terms||undefined,
       tenant_profile_id: selectedTenantId,
       room_id: selectedRoomId,
       start_date: startDate,
@@ -242,13 +258,15 @@ export const ContractList: React.FC = () => {
                       <div className="flex items-center gap-1.5">
                         <UserCheck className="w-3.5 h-3.5 text-ink-muted" />
                         <span className="font-mono text-[11px] text-ink-muted truncate max-w-[200px]" title={c.tenant_profile_id}>
-                          Hồ sơ khách: {c.tenant_profile_id.substring(0, 8)}...
+                          Khách thuê: {tenants.find(t=>t.id===c.tenant_profile_id)?.full_name || c.tenant_profile_id.substring(0, 8)}
                         </span>
                       </div>
                     </div>
                   </div>
 
+                  <div className="text-sm text-ink-secondary">Giá thuê: {c.monthly_rent!=null ? formatVND(c.monthly_rent) : 'Chưa ghi nhận'} / tháng · Cọc thỏa thuận: {c.deposit_amount!=null ? formatVND(c.deposit_amount) : 'Chưa ghi nhận'}</div>
                   <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={()=>setDepositContractId(c.id)}>Tiền cọc</Button>
                     <Button
                       variant="outline"
                       size="sm"
@@ -270,6 +288,9 @@ export const ContractList: React.FC = () => {
                   )}
                   </div>
                 </div>
+                <Link className="text-link mt-4 inline-flex min-h-11 items-center text-sm" to={`/cases/contract/${c.id}`}>Mở hồ sơ, trao đổi & quyết toán</Link>
+                <ContractLifecycle contract={c} owner={true}/>
+                  <ContractResidents contract={c} owner={true}/>
               </Card>
             );
           })}
@@ -328,7 +349,7 @@ export const ContractList: React.FC = () => {
           <Select
             label="2. Chọn phòng trọ"
             value={selectedRoomId}
-            onChange={(e) => setSelectedRoomId(e.target.value)}
+            onChange={(e) => { setSelectedRoomId(e.target.value); const chosen=rooms.find(r=>r.id===e.target.value); setRent(chosen?.monthly_rent!=null?String(chosen.monthly_rent):''); }}
             options={rooms.map((r) => ({
               value: r.id,
               label: `Phòng ${r.room_code} (${r.status === 'AVAILABLE' ? 'Còn trống' : r.status})`,
@@ -340,6 +361,11 @@ export const ContractList: React.FC = () => {
             required
           />
 
+          <div className="grid grid-cols-2 gap-3">
+            <Input label="Tiền thuê / tháng (VNĐ)" type="number" min="0" step="1" value={rent} onChange={e=>setRent(e.target.value)} required />
+            <Input label="Tiền cọc thỏa thuận (VNĐ)" type="number" min="0" step="1" value={deposit} onChange={e=>setDeposit(e.target.value)} required />
+          </div>
+          <p className="text-xs text-ink-secondary">Ghi tiền cọc trong hợp đồng chưa xác nhận đã nhận cọc. Ghi nhận thu cọc tại mục Tiền cọc khi thực thu.</p>
           <div className="grid grid-cols-2 gap-3">
             <Input
               label="Ngày bắt đầu"
@@ -357,6 +383,8 @@ export const ContractList: React.FC = () => {
             />
           </div>
 
+          <Input label="Ngày thanh toán định kỳ trong tháng" type="number" min={1} max={31} step={1} value={paymentDay} onChange={e=>setPaymentDay(e.target.value)} helperText="Ghi theo thỏa thuận. Hạn cụ thể của kỳ được kiểm tra khi lập hóa đơn."/>
+          <Textarea label="Điều khoản đã thỏa thuận" maxLength={5000} rows={4} value={terms} onChange={e=>setTerms(e.target.value)} helperText="Nội dung này được lưu cùng hợp đồng và hiển thị trên bản in."/>
           <div className="flex justify-end gap-2.5 pt-3">
             <Button
               type="button"
@@ -380,13 +408,14 @@ export const ContractList: React.FC = () => {
           onClose={() => setTerminatingContract(null)}
           onConfirm={() => terminateMutation.mutate(terminatingContract.id)}
           title="Chấm dứt hợp đồng thuê?"
-          description={`Bạn có chắc muốn chấm dứt hợp đồng ${terminatingContract.id.substring(0, 8)}? Phòng sẽ được giải phóng trạng thái cho thuê.`}
+          description={`Bạn có chắc muốn chấm dứt hợp đồng ${terminatingContract.id.substring(0, 8)}? Lịch sử hóa đơn và tiền cọc vẫn được giữ. Kiểm tra bàn giao, công nợ và xử lý cọc trước khi kết thúc thuê.`}
           variant="danger"
           confirmLabel="Chấm dứt hợp đồng"
           isLoading={terminateMutation.isPending}
         />
       )}
 
+      {depositContractId && <DepositModal contractId={depositContractId} isOpen={true} onClose={()=>setDepositContractId(null)} />}
       {selectedPrintContract && (
         <ContractPrintModal
           contract={selectedPrintContract}

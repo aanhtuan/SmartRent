@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { cn } from '../../utils/cn';
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
@@ -10,7 +10,8 @@ export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextArea
 
 export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
   ({ className, label, error, helperText, maxCharacters, id, value, ...props }, ref) => {
-    const textareaId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
+    const generatedId=useId();
+    const textareaId = id || generatedId;
     const charCount = typeof value === 'string' ? value.length : 0;
 
     return (
@@ -19,7 +20,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           {label && (
             <label
               htmlFor={textareaId}
-              className="block text-xs font-semibold uppercase tracking-wider text-ink-secondary"
+              className="block text-sm font-medium text-ink-secondary"
             >
               {label}
               {props.required && <span className="text-status-error ml-1">*</span>}
@@ -41,7 +42,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           ref={ref}
           value={value}
           className={cn(
-            'w-full min-h-[100px] px-3.5 py-2.5 bg-surface text-ink placeholder:text-ink-muted/70 text-sm border rounded-control transition-all duration-150',
+            'w-full min-h-[100px] px-3.5 py-2.5 bg-surface text-ink placeholder:text-ink-muted text-sm border rounded-control transition-all duration-150',
             'focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-y',
             'disabled:bg-surface-subtle disabled:text-ink-muted disabled:cursor-not-allowed',
             error

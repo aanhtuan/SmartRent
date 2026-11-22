@@ -1,5 +1,7 @@
 # SmartRent backend
 
+> Current runtime decision17/11/2026: owner authorized real-data AI through ownership-scoped backend context. Both provider and real-data approval flags are required. See [current runbook](../docs/internal-operations-runbook.md) and [enablement evidence](../docs/ai-evidence/real-data-ai-enablement.md). Earlier synthetic-only instructions below are historical.
+
 One Java 21 / Spring Boot modular monolith with REST APIs, PostgreSQL persistence
 and a backend Gemini boundary. The current working tree implements backend slices
 B01–B15. Local verification and remaining release gates are recorded in
@@ -257,11 +259,10 @@ not durable across a crash. Delivery failure does not undo business commit.
 ## Gemini and preview configuration
 
 Gemini live requests default disabled. The backend REST adapter uses the fixed
-working-baseline model `gemini-3.8-flash` and v1beta generateContent route, structured
+working-baseline model `gemma-4-26b-a4b-it` and v1beta generateContent route, structured
 JSON output, local validation, a 10-second deadline, 2-second connection timeout,
 bounded response/body/concurrency and no automatic retry/provider failover.
-Model changes require task review. No live request or Vietnamese quality evaluation
-was run; fake/HTTP contract tests do not prove semantic quality.
+Model changes require task review. The earlier baseline had no live evaluation. Current synthetic-only partial Gemma results and provider503 limits are recorded in [operations evidence](../docs/ai-evidence/internal-operations-verification.md); fake/HTTP contract tests do not prove semantic quality.
 
 Set `SMARTRENT_PREVIEW_KEYS_FILE` to an external JSON keyring with a dedicated
 base64-encoded >=32-byte HMAC key and `SMARTRENT_PREVIEW_ACTIVE_KID` to its key ID.

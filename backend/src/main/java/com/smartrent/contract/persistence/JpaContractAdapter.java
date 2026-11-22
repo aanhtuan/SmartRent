@@ -26,11 +26,18 @@ class JpaContractAdapter implements ContractRepository {
       e = new ContractRecord();
       e.id = v.id == null ? UUID.randomUUID() : v.id;
     }
+    e.landlordHandoverAt = v.landlordHandoverAt;
+    e.tenantHandoverAt = v.tenantHandoverAt;
+    e.activationAt = v.activationAt;
+    e.legacyActivation = v.legacyActivation;
     e.tenantProfileId = v.tenantProfileId;
     e.roomId = v.roomId;
     e.startDate = v.startDate;
     e.endDate = v.endDate;
     e.status = v.status;
+    e.paymentDay=v.paymentDay;e.terms=v.terms;
+    e.monthlyRent = v.monthlyRent;
+    e.depositAmount = v.depositAmount;
     e.tenantSignature = v.tenantSignature;
     e.tenantSignedAt = v.tenantSignedAt;
     e.landlordSignature = v.landlordSignature;
@@ -65,11 +72,18 @@ class JpaContractAdapter implements ContractRepository {
   private Contract model(ContractRecord e) {
     var v = new Contract();
     v.id = e.id;
+    v.landlordHandoverAt = e.landlordHandoverAt;
+    v.tenantHandoverAt = e.tenantHandoverAt;
+    v.activationAt = e.activationAt;
+    v.legacyActivation = e.legacyActivation;
     v.tenantProfileId = e.tenantProfileId;
     v.roomId = e.roomId;
     v.startDate = e.startDate;
     v.endDate = e.endDate;
     v.status = e.status;
+    v.paymentDay=e.paymentDay;v.terms=e.terms;
+    v.monthlyRent = e.monthlyRent;
+    v.depositAmount = e.depositAmount;
     v.tenantSignature = e.tenantSignature;
     v.tenantSignedAt = e.tenantSignedAt;
     v.landlordSignature = e.landlordSignature;
@@ -108,7 +122,8 @@ class JpaContractAdapter implements ContractRepository {
       UUID room, UUID except, java.time.LocalDate start, java.time.LocalDate end) {
     return ((Number)
                 em.createNativeQuery(
-                        "SELECT count(*) FROM contracts WHERE room_id=:room AND status='ACTIVE' AND"
+                        "SELECT count(*) FROM contracts WHERE room_id=:room AND status IN"
+                            + " ('DRAFT','PENDING_CONFIRMATION','CONFIRMED','ACTIVE') AND"
                             + " (CAST(:except AS uuid) IS NULL OR id<>CAST(:except AS uuid)) AND"
                             + " start_date<=:end AND end_date>=:start")
                     .setParameter("room", room)
@@ -138,7 +153,8 @@ class JpaContractAdapter implements ContractRepository {
   public boolean reserved(UUID room, java.time.LocalDate today) {
     return ((Number)
                 em.createNativeQuery(
-                        "SELECT count(*) FROM contracts WHERE room_id=:room AND status='ACTIVE' AND"
+                        "SELECT count(*) FROM contracts WHERE room_id=:room AND status IN"
+                            + " ('DRAFT','PENDING_CONFIRMATION','CONFIRMED','ACTIVE') AND"
                             + " end_date>=:today")
                     .setParameter("room", room)
                     .setParameter("today", today)

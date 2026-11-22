@@ -25,10 +25,14 @@ public class NotificationService {
     this.streamService = streamService;
   }
 
+  @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+  public void persistNotice(BusinessNotice e) {
+    writer.write(e);
+  }
+
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   public void onNotice(BusinessNotice e) {
     try {
-      writer.write(e);
       if (streamService != null) {
         streamService.broadcast(
             e.recipient(),
@@ -36,7 +40,7 @@ public class NotificationService {
                 "type", e.type(),
                 "sourceType", e.sourceType(),
                 "sourceId", e.sourceId().toString(),
-                "message", "SmartRent: " + e.type()));
+                "message", NotificationMessages.message(e.type())));
       }
     } catch (RuntimeException failure) {
       org.slf4j.LoggerFactory.getLogger(NotificationService.class)
@@ -53,6 +57,13 @@ public class NotificationService {
   @Transactional(readOnly = true)
   public Notification get(Actor a, UUID id) {
     var n = repo.find(id, a.id(), false);
+    if (n == null) throw ApiFailure.missing();
+    return n;
+  }
+
+  @Transactional
+  public Notification unread(Actor a, UUID id) {
+    var n = repo.markUnread(id, a.id());
     if (n == null) throw ApiFailure.missing();
     return n;
   }

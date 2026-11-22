@@ -13,13 +13,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Profile("!foundation-test")
 public class RoomService {
+  private final RoomCapacityQueries capacity;
   private final RoomRepository repo;
   private final RoomAccess access;
   private final PropertyAccess properties;
   private final RoomLifecycleGuard guard;
 
   public RoomService(
-      RoomRepository repo, RoomAccess access, PropertyAccess properties, RoomLifecycleGuard guard) {
+      RoomRepository repo, RoomAccess access, PropertyAccess properties, RoomLifecycleGuard guard, RoomCapacityQueries capacity) {
+    this.capacity=capacity;
     this.repo = repo;
     this.access = access;
     this.properties = properties;
@@ -47,13 +49,30 @@ public class RoomService {
   }
 
   @Transactional
+  public Room details(Actor actor, UUID id, Long rent, java.math.BigDecimal area, String description, String source, java.util.List<String> images, Integer maxOccupants) {
+    actor.requireLandlord();
+    var room=access.lock(id,actor);
+    if(rent!=null && (rent<0 || rent>1_000_000_000_000L)) throw ApiFailure.invalid();
+    if(area!=null && (area.signum()<=0 || area.compareTo(new java.math.BigDecimal("999999.99"))>0)) throw ApiFailure.invalid();
+    if(description!=null && description.length()>4000 || source!=null && (source.length()>600 || !source.startsWith("https://"))) throw ApiFailure.invalid();
+    if(images!=null && (images.size()>30 || images.stream().anyMatch(s->s==null || !s.matches("/demo/roovea/[A-Za-z0-9_./-]+") || s.contains("..")))) throw ApiFailure.invalid();
+    if(maxOccupants!=null&&maxOccupants<=0)throw ApiFailure.invalid();
+    if(maxOccupants!=null && maxOccupants<capacity.requiredCapacity(id))throw new ApiFailure(422,"ROOM_CAPACITY","Occupants exceed the proposed room capacity.");
+    room.maxOccupants=maxOccupants;
+    room.monthlyRent=rent; room.areaM2=area; room.description=description; room.sourceUrl=source;
+    room.imageUrls=images==null?java.util.List.of():java.util.List.copyOf(images);
+    return repo.save(room);
+  }
+
+  @Transactional
   public Room update(Actor a, UUID id, String code, String status) {
     a.requireLandlord();
     var r = access.lock(id, a);
     if (code == null && status == null) throw ApiFailure.invalid();
     if (code != null) r.roomCode = Inputs.text(code, 80).strip();
     if (status != null) {
-      Inputs.choice(status, "AVAILABLE", "INACTIVE");
+      Inputs.choice(status, "AVAILABLE", "INACTIVE", "MAINTENANCE");
+      if(status.equals("MAINTENANCE")&&guard.occupied(id))throw ApiFailure.state();
       if (status.equals("INACTIVE")) guard.ensureDeactivationAllowed(id);
       if (status.equals("AVAILABLE") && guard.occupied(id)) throw ApiFailure.state();
       if (status.equals("AVAILABLE") && !properties.internal(r.propertyId).status.equals("ACTIVE"))

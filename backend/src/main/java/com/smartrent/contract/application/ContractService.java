@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Profile("!foundation-test")
 public class ContractService {
+  private final java.util.List<ContractSettlementGuard> settlement;
   private final ContractRepository repo;
   private final ContractAccess access;
   private final ContractQueries queries;
@@ -33,7 +34,8 @@ public class ContractService {
       TenantAccess t,
       ContractBillingGuard b,
       Clock c,
-      ApplicationEventPublisher e) {
+      ApplicationEventPublisher e, java.util.List<ContractSettlementGuard> settlement) {
+    this.settlement=settlement;
     repo = r;
     access = a;
     queries = q;
@@ -50,7 +52,16 @@ public class ContractService {
       if (a.landlord()) rooms.owned(room, a);
       else if (!repo.historicalRoom(room, a.id())) throw ApiFailure.missing();
     }
-    if (status != null) Inputs.choice(status, "ACTIVE", "TERMINATED", "EXPIRED");
+    if (status != null)
+      Inputs.choice(
+          status,
+          "ACTIVE",
+          "TERMINATED",
+          "EXPIRED",
+          "DRAFT",
+          "PENDING_CONFIRMATION",
+          "CONFIRMED",
+          "CANCELLED");
     return new PageResponse<>(
         repo.visible(a.id(), a.landlord(), room, status, PageResponse.offset(page, size), size),
         page,
@@ -64,9 +75,31 @@ public class ContractService {
   @Transactional
   public Contract create(
       Actor a, UUID tenant, UUID room, LocalDate start, LocalDate end, String status) {
+    return create(a, tenant, room, start, end, status, null, null);
+  }
+
+  @Transactional
+  public Contract create(
+      Actor a,
+      UUID tenant,
+      UUID room,
+      LocalDate start,
+      LocalDate end,
+      String status,
+      Long rent,
+      Long deposit) {
+    return create(a,tenant,room,start,end,status,rent,deposit,null,null);
+  }
+
+  @Transactional
+  public Contract create(Actor a,UUID tenant,UUID room,LocalDate start,LocalDate end,String status,Long rent,Long deposit,Integer paymentDay,String terms) {
     a.requireLandlord();
+    if(paymentDay!=null&&(paymentDay<1||paymentDay>31)||terms!=null&&terms.length()>5000)throw ApiFailure.invalid();
+    if (rent != null && (rent < 0 || rent > 1_000_000_000_000L)
+        || deposit != null && (deposit < 0 || deposit > 1_000_000_000_000L))
+      throw ApiFailure.invalid();
     dates(start, end);
-    if (status != null && !status.equals("ACTIVE")) throw ApiFailure.invalid();
+    if (status != null && !status.equals("DRAFT")) throw ApiFailure.invalid();
     if (tenant == null || room == null) throw ApiFailure.invalid();
     rooms.lock(room, a);
     if (!rooms.active(room)) throw ApiFailure.state();
@@ -77,7 +110,10 @@ public class ContractService {
     c.roomId = room;
     c.startDate = start;
     c.endDate = end;
-    c.status = "ACTIVE";
+    c.status = "DRAFT";
+    c.paymentDay=paymentDay;c.terms=terms;
+    c.monthlyRent = rent;
+    c.depositAmount = deposit;
     c = repo.save(c);
     events.publishEvent(
         new BusinessNotice(tenants.user(tenant), "CONTRACT_EVENT", "contract", c.id));
@@ -87,12 +123,14 @@ public class ContractService {
   @Transactional
   public Contract update(Actor a, UUID id, LocalDate start, LocalDate end, String status) {
     var c = access.lockOwned(id, a);
-    if (!queries.status(c).equals("ACTIVE")) throw ApiFailure.state();
+    if (!c.status.equals("ACTIVE")) throw ApiFailure.state();
     if (start == null && end == null && status == null) throw ApiFailure.invalid();
     if (status != null) Inputs.choice(status, "ACTIVE", "TERMINATED");
     var today = LocalDate.now(clock);
     boolean terminate = "TERMINATED".equals(status);
+    if(!terminate && !c.legacyActivation && !"DRAFT".equals(c.status) && (start!=null||end!=null))throw ApiFailure.state();
     if (terminate) {
+      for(var guard:settlement)guard.ensureSettled(c);
       if (start != null) throw ApiFailure.invalid();
       if (!c.startDate.isAfter(today)) {
         var chosen = end == null ? today : end;
@@ -110,31 +148,44 @@ public class ContractService {
     }
     c = repo.save(c);
     events.publishEvent(
-        new BusinessNotice(tenants.user(c.tenantProfileId), "CONTRACT_EVENT", "contract", c.id));
+        new BusinessNotice(a.landlord()?tenants.user(c.tenantProfileId):rooms.owner(c.roomId), "CONTRACT_EVENT", "contract", c.id));
     return c;
   }
 
   @Transactional
   public Contract sign(Actor a, UUID id, String signatureData) {
     if (id == null || signatureData == null || signatureData.isBlank()) throw ApiFailure.invalid();
+    var visible = access.visible(id, a);
+    rooms.lockForTenancy(visible.roomId);
     var c = repo.find(id, true);
     if (c == null) throw ApiFailure.missing();
+    if (!c.legacyActivation && !"PENDING_CONFIRMATION".equals(c.status)) throw ApiFailure.state();
+    if (signatureData.length() > 200000) throw ApiFailure.invalid();
 
     if (a.landlord()) {
       rooms.owned(c.roomId, a);
+      if (!c.legacyActivation
+          && c.landlordSignature != null
+          && !c.landlordSignature.equals(signatureData)) throw ApiFailure.conflict();
       c.landlordSignature = signatureData;
       c.landlordSignedAt = Instant.now(clock);
     } else {
       var profileUserId = tenants.user(c.tenantProfileId);
       if (!a.id().equals(profileUserId)) {
-        throw new ApiFailure(403, "FORBIDDEN", "Only the tenant or landlord can sign this contract.");
+        throw new ApiFailure(
+            403, "FORBIDDEN", "Only the tenant or landlord can sign this contract.");
       }
+      if (!c.legacyActivation
+          && c.tenantSignature != null
+          && !c.tenantSignature.equals(signatureData)) throw ApiFailure.conflict();
       c.tenantSignature = signatureData;
       c.tenantSignedAt = Instant.now(clock);
     }
+    if (!c.legacyActivation && c.tenantSignedAt != null && c.landlordSignedAt != null)
+      c.status = "CONFIRMED";
     c = repo.save(c);
     events.publishEvent(
-        new BusinessNotice(tenants.user(c.tenantProfileId), "CONTRACT_EVENT", "contract", c.id));
+        new BusinessNotice(a.landlord()?tenants.user(c.tenantProfileId):rooms.owner(c.roomId), "CONTRACT_EVENT", "contract", c.id));
     return c;
   }
 }

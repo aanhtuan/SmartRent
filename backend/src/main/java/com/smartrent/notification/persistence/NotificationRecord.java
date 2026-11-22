@@ -12,6 +12,9 @@ class NotificationRecord {
   @Column(name = "recipient_user_id")
   UUID recipientUserId;
 
+  @Column(name="invoice_id") UUID invoiceId;
+  @Column(name="rental_enquiry_id") UUID rentalEnquiryId;
+
   String type;
   String message;
 

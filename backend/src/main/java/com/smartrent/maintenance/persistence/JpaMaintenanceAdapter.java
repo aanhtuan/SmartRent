@@ -21,6 +21,7 @@ class JpaMaintenanceAdapter implements MaintenanceRepository {
   public Maintenance save(Maintenance v) {
     var e = v.id == null ? null : em.find(MaintenanceRecord.class, v.id);
     boolean fresh = e == null;
+    boolean changed = fresh || !java.util.Objects.equals(e.status, v.status);
     if (fresh) {
       e = new MaintenanceRecord();
       e.id = v.id == null ? UUID.randomUUID() : v.id;
@@ -36,12 +37,40 @@ class JpaMaintenanceAdapter implements MaintenanceRepository {
     e.aiConfidence = v.aiConfidence;
     e.aiMissingInformation = v.aiMissingInformation;
     e.aiClassificationStatus = v.aiClassificationStatus;
+    e.workflowRevision = v.workflowRevision;
+    e.completionNote = v.completionNote;
     e.status = v.status;
     e.updatedByUserId = v.updatedByUserId;
     e.cancellationReason = v.cancellationReason;
     if (fresh) em.persist(e);
     em.flush();
+    if (changed) {
+      var history = new MaintenanceHistoryRecord();
+      history.id = UUID.randomUUID();
+      history.requestId = e.id;
+      history.status = e.status;
+      history.actorId = e.updatedByUserId;
+      history.reason = v.actionNote;
+      history.createdAt = java.time.Instant.now();
+      em.persist(history);
+      em.flush();
+    }
     return model(e);
+  }
+
+  public List<MaintenanceHistory> history(UUID id) {
+    return em
+        .createQuery(
+            "SELECT h FROM MaintenanceHistoryRecord h WHERE h.requestId=:id ORDER BY h.createdAt"
+                + " DESC,h.id DESC",
+            MaintenanceHistoryRecord.class)
+        .setParameter("id", id)
+        .setMaxResults(100)
+        .getResultList()
+        .reversed()
+        .stream()
+        .map(h -> new MaintenanceHistory(h.id, h.status, h.actorId, h.reason, h.createdAt))
+        .toList();
   }
 
   public List<Maintenance> visible(
@@ -78,6 +107,8 @@ class JpaMaintenanceAdapter implements MaintenanceRepository {
     v.aiConfidence = e.aiConfidence;
     v.aiMissingInformation = e.aiMissingInformation;
     v.aiClassificationStatus = e.aiClassificationStatus;
+    v.workflowRevision = e.workflowRevision;
+    v.completionNote = e.completionNote;
     v.status = e.status;
     v.updatedByUserId = e.updatedByUserId;
     v.cancellationReason = e.cancellationReason;
@@ -121,7 +152,7 @@ class JpaMaintenanceAdapter implements MaintenanceRepository {
     return ((Number)
                 em.createNativeQuery(
                         "SELECT count(*) FROM maintenance_requests WHERE room_id=:room AND status"
-                            + " IN ('PENDING','PROCESSING')")
+                            + " IN ('PENDING','PROCESSING','AWAITING_CONFIRMATION')")
                     .setParameter("room", room)
                     .getSingleResult())
             .longValue()

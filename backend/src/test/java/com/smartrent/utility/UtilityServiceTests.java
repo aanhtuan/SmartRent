@@ -50,11 +50,12 @@ class UtilityServiceTests {
     var room = new Room();
     room.id = roomId;
     room.propertyId = propertyId;
-    when(rooms.owned(eq(roomId), eq(landlord))).thenReturn(room);
+    when(rooms.lock(eq(roomId), eq(landlord))).thenReturn(room);
 
     var contract = new Contract();
     contract.id = contractId;
     contract.roomId = roomId;
+    contract.startDate=LocalDate.of(2000,1,1);contract.endDate=LocalDate.of(2099,12,31);
     when(contracts.visible(eq(contractId), eq(landlord))).thenReturn(contract);
   }
 
@@ -122,6 +123,16 @@ class UtilityServiceTests {
     assertEquals(new BigDecimal("100000"), reading.waterAmount);
     assertEquals(new BigDecimal("150000"), reading.servicesAmount);
     assertEquals(new BigDecimal("425000"), reading.totalUtilityAmount);
+    assertEquals(new BigDecimal("3500"),reading.electricityRate);
+    assertEquals(landlordId,reading.recordedBy);
+    when(repo.findReadingByContractAndPeriod(contractId,period)).thenReturn(reading);
+    tariff.electricityRate=new BigDecimal("9999");
+    var repeated=service.recordReading(roomId,contractId,period,LocalDate.of(2026,10,2),new BigDecimal("100.00"),new BigDecimal("150.00"),new BigDecimal("10.00"),new BigDecimal("14.00"),landlord);
+    assertSame(reading,repeated);assertEquals(new BigDecimal("3500"),repeated.electricityRate);
+    assertThrows(ApiFailure.class,()->service.recordReading(roomId,contractId,period,LocalDate.of(2026,10,2),new BigDecimal("100.00"),new BigDecimal("151.00"),new BigDecimal("10.00"),new BigDecimal("14.00"),landlord));
+    when(repo.findLatestReadingByRoom(roomId)).thenReturn(reading);
+    assertThrows(ApiFailure.class,()->service.recordReading(roomId,contractId,period.plusMonths(1),LocalDate.of(2026,11,2),new BigDecimal("149.00"),new BigDecimal("200.00"),new BigDecimal("14.00"),new BigDecimal("18.00"),landlord));
+    verify(repo,times(1)).saveReading(any());
   }
 
   @Test

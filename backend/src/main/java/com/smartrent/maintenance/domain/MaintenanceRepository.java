@@ -5,6 +5,8 @@ import java.util.*;
 public interface MaintenanceRepository {
   Maintenance find(UUID id, boolean lock);
 
+  List<MaintenanceHistory> history(UUID id);
+
   Maintenance save(Maintenance value);
 
   void lockSubmissions(UUID creator);

@@ -20,10 +20,10 @@ class JpaNotificationAdapter implements NotificationRepository {
         n.message,
         n.readAt,
         n.createdAt,
-        n.maintenanceRequestId != null
+        n.invoiceId != null ? "invoice" : n.rentalEnquiryId != null ? "rental_enquiry" : n.maintenanceRequestId != null
             ? "maintenance_request"
             : n.paymentId != null ? "payment" : "contract",
-        n.maintenanceRequestId != null
+        n.invoiceId != null ? n.invoiceId : n.rentalEnquiryId != null ? n.rentalEnquiryId : n.maintenanceRequestId != null
             ? n.maintenanceRequestId
             : n.paymentId != null ? n.paymentId : n.contractId);
   }
@@ -38,11 +38,24 @@ class JpaNotificationAdapter implements NotificationRepository {
     switch (n.sourceType()) {
       case "maintenance_request" -> e.maintenanceRequestId = n.sourceId();
       case "payment" -> e.paymentId = n.sourceId();
+      case "invoice" -> e.invoiceId = n.sourceId();
+      case "rental_enquiry" -> e.rentalEnquiryId = n.sourceId();
       case "contract" -> e.contractId = n.sourceId();
       default -> throw new IllegalArgumentException("Unknown source type");
     }
     em.persist(e);
     em.flush();
+  }
+
+  public boolean createOnce(Notification n, String key) {
+    String column = switch(n.sourceType()) {case "invoice" -> "invoice_id"; case "contract" -> "contract_id"; case "maintenance_request" -> "maintenance_request_id"; default -> throw new IllegalArgumentException("Unsupported reminder source");};
+    return em.createNativeQuery("INSERT INTO notifications(id,recipient_user_id,type,message,"+column+",dedup_key,created_at) VALUES(:id,:recipient,:type,:message,:source,:key,:created) ON CONFLICT(dedup_key) DO NOTHING")
+        .setParameter("id",n.id()).setParameter("recipient",n.recipientUserId()).setParameter("type",n.type()).setParameter("message",n.message()).setParameter("source",n.sourceId()).setParameter("key",key).setParameter("created",n.createdAt()).executeUpdate()==1;
+  }
+
+  public Notification markUnread(UUID id, UUID recipient) {
+    var n=find(id,recipient,true);if(n==null)return null;
+    var record=em.find(NotificationRecord.class,id);record.readAt=null;em.flush();return model(record);
   }
 
   public Notification find(UUID id, UUID recipient, boolean lock) {

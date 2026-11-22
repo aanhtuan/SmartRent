@@ -105,13 +105,12 @@ public class InventoryController {
   @PostMapping("/api/deposits/{depositId}/resolve")
   public DepositView resolveDeposit(
       @PathVariable UUID depositId, @RequestBody ResolveDepositRequest body) {
-    return view(
-        inventoryService.resolveDeposit(
-            Actor.current(),
-            depositId,
-            body.refund_amount(),
-            body.deduction_amount(),
-            body.deduction_reason()));
+    inventoryService.getDepositByContract(
+        Actor.current(), inventoryService.depositContract(Actor.current(), depositId));
+    throw new com.smartrent.shared.api.ApiFailure(
+        422,
+        "USE_BILATERAL_CHECKOUT",
+        "Hoàn tiền cọc qua hồ sơ trả phòng đã được hai bên xác nhận.");
   }
 
   @GetMapping("/api/rooms/{roomId}/assets")

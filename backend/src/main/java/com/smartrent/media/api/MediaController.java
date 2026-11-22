@@ -70,11 +70,12 @@ public class MediaController {
 
   @GetMapping("/api/media/{id}")
   ResponseEntity<byte[]> download(@PathVariable UUID id) {
-    var meta = storage.getMetadata(id);
-    var bytes = storage.getFileContent(id);
+    var meta = storage.getMetadata(id,Actor.current());
+    var bytes = storage.getFileContent(id,Actor.current());
     return ResponseEntity.ok()
         .contentType(MediaType.parseMediaType(meta.mimeType))
-        .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + meta.fileName + "\"")
+        .header("X-Content-Type-Options","nosniff")
+        .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(meta.fileName,java.nio.charset.StandardCharsets.UTF_8).build().toString())
         .body(bytes);
   }
 
@@ -82,7 +83,7 @@ public class MediaController {
   List<MediaView> list(
       @RequestParam("target_type") String targetType,
       @RequestParam("target_id") UUID targetId) {
-    return storage.listByTarget(targetType, targetId).stream().map(this::view).toList();
+    return storage.listByTarget(targetType, targetId,Actor.current()).stream().map(this::view).toList();
   }
 
   @DeleteMapping("/api/media/{id}")

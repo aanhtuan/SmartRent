@@ -9,6 +9,13 @@ import java.util.UUID;
 @Entity
 @Table(name = "meter_readings")
 class MeterReadingRecord extends StoredRecord {
+  public BigDecimal electricityRate;
+  public BigDecimal waterRate;
+  public BigDecimal internetFee;
+  public BigDecimal garbageFee;
+  public BigDecimal otherFees;
+  public UUID recordedBy;
+
   @Column(name = "property_id", nullable = false)
   public UUID propertyId;
 

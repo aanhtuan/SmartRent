@@ -1,151 +1,55 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import {
-  LayoutDashboard,
-  Building2,
-  DoorOpen,
-  Users,
-  FileText,
-  CreditCard,
-  Wrench,
-  Bot,
-  Bell,
-  LogOut,
-  X,
-  Home,
-  ShieldCheck,
-} from 'lucide-react';
+import { LayoutDashboard, Building2, DoorOpen, Users, FileText, CreditCard, Wrench, Bell, LogOut, X, Home, Zap } from 'lucide-react';
 import { cn } from '../../utils/cn';
-
-interface SidebarProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
-
-export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
-  const { user, logout } = useAuth();
-  const isLandlord = user?.role === 'LANDLORD';
-
-  const landlordNavItems = [
-    { to: '/landlord/dashboard', label: 'Tổng quan', icon: LayoutDashboard },
-    { to: '/landlord/properties', label: 'Nhà trọ', icon: Building2 },
-    { to: '/landlord/rooms', label: 'Phòng trọ', icon: DoorOpen },
-    { to: '/landlord/tenants', label: 'Khách thuê', icon: Users },
-    { to: '/landlord/contracts', label: 'Hợp đồng', icon: FileText },
-    { to: '/landlord/payments', label: 'Hóa đơn & Thu phí', icon: CreditCard },
-    { to: '/landlord/maintenance', label: 'Yêu cầu sửa chữa', icon: Wrench },
-    { to: '/assistant', label: 'Trợ lý AI', icon: Bot },
-    { to: '/notifications', label: 'Thông báo', icon: Bell },
+interface SidebarProps { isOpen: boolean; onClose: () => void; }
+export const Sidebar: React.FC<SidebarProps> = ({isOpen,onClose}) => {
+  const {user,logout}=useAuth();
+  const owner=user?.role==='LANDLORD';
+  const sidebar=useRef<HTMLElement>(null);
+  const close=useRef(onClose);close.current=onClose;
+  useEffect(()=>{
+    if(!isOpen) return;
+    const previous=document.activeElement as HTMLElement|null;
+    sidebar.current?.querySelector<HTMLButtonElement>('[aria-label="Đóng menu"]')?.focus();
+    const handler=(e:KeyboardEvent)=>{
+      if(e.key==='Escape') close.current();
+      if(e.key==='Tab') {
+        const nodes=Array.from(sidebar.current?.querySelectorAll<HTMLElement>('a[href],button')??[]);
+        if(e.shiftKey && document.activeElement===nodes[0]) {e.preventDefault();nodes.at(-1)?.focus();}
+        else if(!e.shiftKey && document.activeElement===nodes.at(-1)) {e.preventDefault();nodes[0]?.focus();}
+      }
+    };
+    document.addEventListener('keydown',handler);
+    return ()=>{document.removeEventListener('keydown',handler);previous?.focus();};
+  },[isOpen]);
+  const items=owner ? [
+    {to:'/landlord/dashboard',label:'Tổng quan',icon:LayoutDashboard},
+    {to:'/landlord/rooms',label:'Phòng trọ',icon:DoorOpen},
+    {to:'/landlord/properties',label:'Nhà trọ',icon:Building2},
+    {to:'/landlord/tenants',label:'Khách thuê',icon:Users},
+    {to:'/landlord/contracts',label:'Hợp đồng',icon:FileText},
+    {to:'/landlord/utilities',label:'Điện nước',icon:Zap},
+    {to:'/invoices',label:'Hóa đơn & Công nợ',icon:CreditCard},
+    {to:'/landlord/maintenance',label:'Yêu cầu sửa chữa',icon:Wrench},
+    {to:'/notifications',label:'Thông báo',icon:Bell},
+  ] : [
+    {to:'/tenant/dashboard',label:'Tổng quan thuê trọ',icon:Home},
+    {to:'/tenant/contracts',label:'Hợp đồng của tôi',icon:FileText},
+    {to:'/invoices',label:'Hóa đơn từng khoản',icon:CreditCard},
+    {to:'/tenant/maintenance',label:'Báo sửa chữa',icon:Wrench},
+    {to:'/notifications',label:'Thông báo',icon:Bell},
   ];
-
-  const tenantNavItems = [
-    { to: '/tenant/dashboard', label: 'Tổng quan thuê trọ', icon: Home },
-    { to: '/tenant/contracts', label: 'Hợp đồng của tôi', icon: FileText },
-    { to: '/tenant/payments', label: 'Hóa đơn của tôi', icon: CreditCard },
-    { to: '/tenant/maintenance', label: 'Báo sửa chữa', icon: Wrench },
-    { to: '/assistant', label: 'Trợ lý AI', icon: Bot },
-    { to: '/notifications', label: 'Thông báo', icon: Bell },
-  ];
-
-  const navItems = isLandlord ? landlordNavItems : tenantNavItems;
-
-  return (
-    <>
-      {/* Mobile Backdrop */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-ink/40 backdrop-blur-sm lg:hidden transition-opacity"
-          onClick={onClose}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Sidebar container */}
-      <aside
-        className={cn(
-          'fixed top-0 bottom-0 left-0 z-50 w-72 bg-surface border-r border-border flex flex-col transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:z-auto',
-          isOpen ? 'translate-x-0' : '-translate-x-full'
-        )}
-      >
-        {/* Brand header */}
-        <div className="h-16 px-6 flex items-center justify-between border-b border-border/80">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-control bg-primary flex items-center justify-center text-white shadow-soft">
-              <Building2 className="w-5 h-5 text-accent-soft" />
-            </div>
-            <div>
-              <span className="font-bold text-ink text-base tracking-tight">SmartRent</span>
-              <span className="block text-[10px] text-ink-muted uppercase font-semibold tracking-wider">
-                {isLandlord ? 'Chủ nhà trọ' : 'Khách thuê'}
-              </span>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-control text-ink-muted hover:text-ink lg:hidden"
-            aria-label="Đóng menu"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Navigation list */}
-        <nav className="flex-1 px-4 py-5 space-y-1 overflow-y-auto">
-          <div className="px-3 pb-2 text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
-            Menu chính
-          </div>
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={() => onClose()}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-3 px-3.5 py-2.5 rounded-control text-sm font-medium transition-colors duration-150',
-                    isActive
-                      ? 'bg-primary-soft text-primary-active font-semibold shadow-soft'
-                      : 'text-ink-secondary hover:text-ink hover:bg-surface-subtle'
-                  )
-                }
-              >
-                <Icon className="w-4 h-4 shrink-0 text-current" />
-                <span>{item.label}</span>
-              </NavLink>
-            );
-          })}
-        </nav>
-
-        {/* User profile & logout footer */}
-        <div className="p-4 border-t border-border bg-surface-subtle/50">
-          <div className="flex items-center justify-between p-2 rounded-control bg-surface border border-border/70 shadow-soft">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-primary-soft text-primary flex items-center justify-center font-bold text-xs shrink-0">
-                {user?.email?.charAt(0).toUpperCase() || 'U'}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-ink truncate" title={user?.email}>
-                  {user?.email}
-                </p>
-                <div className="flex items-center gap-1 text-[10px] text-ink-muted">
-                  <ShieldCheck className="w-3 h-3 text-primary" />
-                  <span>{isLandlord ? 'LANDLORD' : 'TENANT'}</span>
-                </div>
-              </div>
-            </div>
-            <button
-              onClick={() => logout()}
-              className="p-1.5 text-ink-muted hover:text-status-error hover:bg-status-error-soft rounded-control transition-colors"
-              title="Đăng xuất"
-              aria-label="Đăng xuất"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </aside>
-    </>
-  );
+  return <>
+    {isOpen && <div className="fixed inset-0 z-40 bg-ink/40 lg:hidden" onClick={onClose} aria-hidden="true" />}
+    <aside ref={sidebar} aria-label="Điều hướng SmartRent" className={cn('fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-border bg-surface transition-transform duration-200 lg:static lg:translate-x-0',isOpen?'translate-x-0':'-translate-x-full')}>
+      <div className="flex h-20 items-center justify-between px-6 border-b border-border">
+        <div className="flex items-center gap-3"><Building2 className="h-7 w-7 text-primary" strokeWidth={1.6}/><div><span className="text-xl font-bold tracking-tight">SmartRent</span><p className="text-sm text-ink-secondary">{owner?'Quản lý nội bộ':'Không gian người thuê'}</p></div></div>
+        <button type="button" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-control hover:bg-surface-subtle lg:hidden" aria-label="Đóng menu"><X className="h-5 w-5"/></button>
+      </div>
+      <nav aria-label="Menu chính" className="flex-1 space-y-1 overflow-y-auto px-3 py-5">{items.map(({to,label,icon:Icon})=><NavLink key={to} to={to} onClick={onClose} className={({isActive})=>cn('flex min-h-11 items-center gap-3 rounded-control px-3 py-2.5 text-sm transition-colors',isActive?'bg-primary-soft text-primary-dark font-semibold':'text-ink-secondary hover:bg-surface-subtle hover:text-ink')}><Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.7}/><span>{label}</span></NavLink>)}</nav>
+      <div className="border-t border-border px-5 py-5"><p className="text-sm font-medium">{owner?'Tài khoản chủ trọ':'Tài khoản người thuê'}</p><p className="mt-1 truncate text-sm text-ink-secondary" title={user?.email}>{user?.email}</p><button type="button" onClick={logout} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-control text-sm text-ink-secondary hover:text-status-error" aria-label="Đăng xuất"><LogOut className="h-4 w-4"/>Đăng xuất</button></div>
+    </aside>
+  </>;
 };

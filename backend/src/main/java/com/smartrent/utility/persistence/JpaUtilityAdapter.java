@@ -78,7 +78,7 @@ class JpaUtilityAdapter implements UtilityRepository {
   public MeterReading findLatestReadingByRoom(UUID roomId) {
     var q =
         em.createQuery(
-            "SELECT r FROM MeterReadingRecord r WHERE r.roomId = :roomId ORDER BY r.recordedDate"
+            "SELECT r FROM MeterReadingRecord r WHERE r.roomId = :roomId ORDER BY r.billingPeriod"
                 + " DESC, r.createdAt DESC",
             MeterReadingRecord.class);
     q.setParameter("roomId", roomId);
@@ -100,6 +100,12 @@ class JpaUtilityAdapter implements UtilityRepository {
     e.contractId = v.contractId;
     e.billingPeriod = v.billingPeriod;
     e.recordedDate = v.recordedDate;
+    e.electricityRate = v.electricityRate;
+    e.waterRate = v.waterRate;
+    e.internetFee = v.internetFee;
+    e.garbageFee = v.garbageFee;
+    e.otherFees = v.otherFees;
+    e.recordedBy = v.recordedBy;
     e.oldElectricityKwh = v.oldElectricityKwh;
     e.newElectricityKwh = v.newElectricityKwh;
     e.oldWaterM3 = v.oldWaterM3;
@@ -135,6 +141,12 @@ class JpaUtilityAdapter implements UtilityRepository {
     v.contractId = e.contractId;
     v.billingPeriod = e.billingPeriod;
     v.recordedDate = e.recordedDate;
+    v.electricityRate = e.electricityRate;
+    v.waterRate = e.waterRate;
+    v.internetFee = e.internetFee;
+    v.garbageFee = e.garbageFee;
+    v.otherFees = e.otherFees;
+    v.recordedBy = e.recordedBy;
     v.oldElectricityKwh = e.oldElectricityKwh;
     v.newElectricityKwh = e.newElectricityKwh;
     v.oldWaterM3 = e.oldWaterM3;

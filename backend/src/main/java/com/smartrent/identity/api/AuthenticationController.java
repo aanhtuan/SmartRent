@@ -34,24 +34,6 @@ public class AuthenticationController {
     return login.login(request.email(), request.password(), http.getRemoteAddr());
   }
 
-  public record RegisterRequest(
-      @NotBlank @Email @Size(max = 320) String email,
-      @NotBlank @Size(min = 6, max = 1024) String password,
-      String role,
-      String full_name,
-      String phone_number) {}
-
-  @PostMapping("/api/auth/register")
-  Object register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
-    return selfService.register(
-        request.email(),
-        request.password(),
-        request.role(),
-        request.full_name(),
-        request.phone_number(),
-        http.getRemoteAddr());
-  }
-
   public record ForgotPasswordRequest(@NotBlank @Email String email) {}
 
   @PostMapping("/api/auth/forgot-password")

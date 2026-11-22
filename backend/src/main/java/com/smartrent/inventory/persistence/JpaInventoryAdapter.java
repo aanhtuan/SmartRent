@@ -48,6 +48,7 @@ class JpaInventoryAdapter implements InventoryRepository {
   @Override
   public Optional<Deposit> findDepositById(UUID id) {
     var r = em.find(DepositRecord.class, id);
+    if(r!=null) em.refresh(r);
     return Optional.ofNullable(toDomain(r));
   }
 

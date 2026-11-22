@@ -5,7 +5,7 @@ import com.smartrent.identity.application.Actor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 
-@RestController
+// Retired by the internal-only baseline; source retained for historical reference.
 @Profile("!foundation-test")
 public class AssistantController {
   private final AssistantService service;

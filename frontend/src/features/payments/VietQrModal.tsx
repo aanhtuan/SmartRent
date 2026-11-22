@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { paymentApi } from '../../shared/api';
 import { Payment } from '../../shared/types';
 import { Dialog, Button } from '../../shared/components/ui';
 import { formatVND } from '../../shared/utils/format';
-import { QrCode, Copy, Check, Sparkles } from 'lucide-react';
+import { QrCode, Copy, Check } from 'lucide-react';
 
 interface VietQrModalProps {
   payment: Payment | null;
@@ -13,17 +11,7 @@ interface VietQrModalProps {
 }
 
 export const VietQrModal: React.FC<VietQrModalProps> = ({ payment, isOpen, onClose }) => {
-  const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
-
-  const simulateMutation = useMutation({
-    mutationFn: () =>
-      paymentApi.simulateWebhook(payment!.payment_reference || `SR${payment!.id.slice(0, 8).toUpperCase()}`, payment!.amount),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['payments'] });
-      onClose();
-    },
-  });
 
   if (!payment) return null;
 
@@ -94,17 +82,7 @@ export const VietQrModal: React.FC<VietQrModalProps> = ({ payment, isOpen, onClo
         </div>
 
         <div className="pt-2 flex flex-col gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="w-full text-xs"
-            leftIcon={<Sparkles className="w-3.5 h-3.5 text-primary" />}
-            isLoading={simulateMutation.isPending}
-            onClick={() => simulateMutation.mutate()}
-          >
-            Mô phỏng ngân hàng báo có (Auto-Reconcile)
-          </Button>
+          <p className="text-xs text-ink-secondary">Sau khi chuyển khoản, chủ trọ cần đối soát thực tế. Quét mã QR không tự xác nhận đã thanh toán.</p>
 
           <Button type="button" variant="ghost" size="sm" onClick={onClose} className="w-full">
             Đóng

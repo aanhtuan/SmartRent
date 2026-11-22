@@ -13,7 +13,7 @@ export interface Notification {
 }
 
 export interface NotificationPatchRequest {
-  read: true;
+  read: boolean;
 }
 
 export interface NotificationFilterParams {

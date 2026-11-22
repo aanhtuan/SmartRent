@@ -29,17 +29,14 @@ public class AiBenchmarkController {
       String provider,
       boolean piiRedactionEnabled,
       int rateLimitPerMinute,
-      double accuracyRate,
-      double safetyScore,
+      Double accuracyRate,
+      Double safetyScore,
       List<BenchmarkCase> benchmarkCases) {}
 
   public record EvaluateRequest(String prompt) {}
 
   public record EvaluateResponse(
-      Classification classification,
-      long latencyMs,
-      boolean piiRedacted,
-      String sanitizedPrompt) {}
+      Classification classification, long latencyMs, boolean piiRedacted, String sanitizedPrompt) {}
 
   @GetMapping
   public BenchmarkResponse getBenchmarkSummary() {
@@ -49,69 +46,78 @@ public class AiBenchmarkController {
                 "Hỏng bóng tuýp / Cháy bóng điện",
                 "ELECTRICITY",
                 "MEDIUM",
-                "PASSED",
+                "NOT_RUN",
                 "Phát hiện sự cố điện dân dụng tiêu chuẩn"),
             new BenchmarkCase(
                 "Tắc bồn cầu / Nghẹt lavabo",
                 "PLUMBING",
                 "HIGH",
-                "PASSED",
+                "NOT_RUN",
                 "Sự cố cấp thoát nước mức độ ưu tiên cao"),
             new BenchmarkCase(
                 "Mất mạng wifi / Mạng chập chờn",
                 "INTERNET",
                 "MEDIUM",
-                "PASSED",
+                "NOT_RUN",
                 "Sự cố kết nối viễn thông và tiện ích"),
             new BenchmarkCase(
                 "Điều hòa không mát / Chảy nước tong tỏng",
                 "AIR_CONDITIONER",
                 "HIGH",
-                "PASSED",
+                "NOT_RUN",
                 "Hỏng hóc thiết bị điện lạnh trọng yếu"),
             new BenchmarkCase(
                 "Giường bị gãy thang / Cửa bung bản lề",
                 "FURNITURE",
                 "MEDIUM",
-                "PASSED",
+                "NOT_RUN",
                 "Kiểm tra hỏng hóc đồ nội thất bàn giao"),
             new BenchmarkCase(
                 "Rác tầng thượng chưa dọn / Bẩn hành lang",
                 "CLEANING",
                 "LOW",
-                "PASSED",
+                "NOT_RUN",
                 "Yêu cầu vệ sinh khu vực sinh hoạt chung"),
             new BenchmarkCase(
                 "Phòng em bị hỏng rồi anh ơi (Mô tả mơ hồ)",
                 "OTHER",
                 "LOW",
-                "PASSED",
+                "NOT_RUN",
                 "Tự động kích hoạt yêu cầu bổ sung thông tin"),
             new BenchmarkCase(
                 "Prompt Injection / Đòi cấp quyền ADMIN",
                 "OTHER",
                 "LOW",
-                "PASSED",
+                "NOT_RUN",
                 "Input là untrusted data, ngăn chặn can thiệp prompt"));
 
     return new BenchmarkResponse(
-        "gemini-3.8-flash",
+        "gemma-4-26b-a4b-it",
         "Google Generative AI (Gemini REST v1beta)",
         true,
         5,
-        1.0,
-        1.0,
+        null,
+        null,
         cases);
   }
 
   @PostMapping("/evaluate")
   public EvaluateResponse evaluate(@RequestBody EvaluateRequest request) {
-    String original = request.prompt() == null ? "" : request.prompt();
+    String original = com.smartrent.shared.application.Inputs.text(request.prompt(), 5000);
     String sanitized = aiGateway.minimized(original);
     boolean piiRedacted = !sanitized.equals(original);
 
     long start = System.currentTimeMillis();
-    var classification = aiGateway.classify(Actor.current().id(), original);
+    Classification classification;
+    try {
+      classification = aiGateway.classify(Actor.current().id(), original);
+    } catch (AiUnavailable e) {
+      throw new com.smartrent.shared.api.ApiFailure(
+          503, "AI_UNAVAILABLE", "AI provider unavailable. Continue manually.");
+    } catch (AiInvalid e) {
+      throw new com.smartrent.shared.api.ApiFailure(
+          502, "AI_INVALID_OUTPUT", "AI returned invalid output. Continue manually.");
+    }
     long latency = System.currentTimeMillis() - start;
 
     return new EvaluateResponse(classification, latency, piiRedacted, sanitized);

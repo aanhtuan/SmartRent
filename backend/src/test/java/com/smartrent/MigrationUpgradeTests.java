@@ -61,7 +61,7 @@ class MigrationUpgradeTests {
             .load();
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().toString()).isEqualTo("9");
+    assertThat(latest.info().current().getVersion().toString()).isEqualTo("29");
     assertThat(latest.info().applied()[0].getChecksum()).isEqualTo(checksum);
     assertThat(latest.migrate().migrationsExecuted).isZero();
     try (var c = DriverManager.getConnection(DB.getJdbcUrl(), "smartrent_app", APP);

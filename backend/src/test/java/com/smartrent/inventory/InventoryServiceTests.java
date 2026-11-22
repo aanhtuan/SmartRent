@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 class InventoryServiceTests {
   private InventoryRepository repo;
   private InventoryService service;
+  private com.smartrent.contract.application.ContractAccess contracts;
 
   private final Actor landlord = new Actor(UUID.randomUUID(), AccountRole.LANDLORD);
   private final Actor tenant = new Actor(UUID.randomUUID(), AccountRole.TENANT);
@@ -25,12 +26,14 @@ class InventoryServiceTests {
   @BeforeEach
   void setUp() {
     repo = mock(InventoryRepository.class);
-    service = new InventoryService(repo);
+    contracts=mock(com.smartrent.contract.application.ContractAccess.class);
+    service = new InventoryService(repo, contracts, mock(com.smartrent.room.application.RoomAccess.class), mock(com.smartrent.contract.application.ContractOperationQueries.class),mock(com.smartrent.inventory.persistence.DepositTransferStore.class));
   }
 
   @Test
   void landlordRecordsDepositSuccessfully() {
     UUID contractId = UUID.randomUUID();
+    var contract=new com.smartrent.contract.domain.Contract();contract.id=contractId;contract.status="ACTIVE";contract.depositAmount=5_000_000L;when(contracts.lockOwned(contractId,landlord)).thenReturn(contract);
     when(repo.findDepositByContractId(contractId)).thenReturn(Optional.empty());
     when(repo.saveDeposit(any(Deposit.class))).thenAnswer(inv -> inv.getArgument(0));
 

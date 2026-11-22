@@ -12,6 +12,8 @@ class JpaPaymentAdapter implements PaymentRepository {
   @PersistenceContext EntityManager em;
   @org.springframework.beans.factory.annotation.Autowired java.time.Clock clock;
 
+  public boolean itemisedInvoiceExists(UUID contract,java.time.LocalDate period) { return ((Number)em.createNativeQuery("SELECT count(*) FROM invoices WHERE contract_id=:c AND billing_period=:p").setParameter("c",contract).setParameter("p",period).getSingleResult()).longValue()>0; }
+
   public Payment find(UUID id, boolean lock) {
     var e = em.find(PaymentRecord.class, id);
     if (e == null) return null;

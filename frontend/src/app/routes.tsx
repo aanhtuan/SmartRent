@@ -5,9 +5,10 @@ import { ProtectedRoute } from '../shared/components/routing/ProtectedRoute';
 import { RoleGuard } from '../shared/components/routing/RoleGuard';
 import { AppLayout } from '../shared/components/layout/AppLayout';
 
+import { UtilitiesPage } from '../features/payments/UtilitiesPage';
+
 // Features
 import { LoginPage } from '../features/auth/LoginPage';
-import { RegisterPage } from '../features/auth/RegisterPage';
 import { LandlordDashboard } from '../features/dashboard/LandlordDashboard';
 import { TenantDashboard } from '../features/dashboard/TenantDashboard';
 import { PropertyList } from '../features/properties/PropertyList';
@@ -16,14 +17,14 @@ import { RoomList } from '../features/rooms/RoomList';
 import { TenantList } from '../features/tenants/TenantList';
 import { ContractList } from '../features/contracts/ContractList';
 import { TenantContracts } from '../features/contracts/TenantContracts';
-import { PaymentList } from '../features/payments/PaymentList';
-import { TenantPayments } from '../features/payments/TenantPayments';
 import { MaintenanceList } from '../features/maintenance/MaintenanceList';
 import { TenantMaintenance } from '../features/maintenance/TenantMaintenance';
 import { NotificationsPage } from '../features/notifications/NotificationsPage';
-import { AssistantPage } from '../features/assistant/AssistantPage';
 import { Button } from '../shared/components/ui';
 import { Link } from 'react-router-dom';
+
+const CasePage = React.lazy(() => import('../features/coordination/CasePage').then(m=>({default:m.CasePage})));
+const InvoiceLedger = React.lazy(() => import('../features/payments/InvoiceLedger').then(m => ({ default: m.InvoiceLedger })));
 
 const RootRedirect: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
@@ -51,10 +52,9 @@ const NotFoundPage: React.FC = () => {
 
 export const AppRoutes: React.FC = () => {
   return (
-    <Routes>
+    <React.Suspense fallback={<p className="p-6" role="status">Đang tải…</p>}><Routes>
       {/* Public routes */}
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
       <Route path="/" element={<RootRedirect />} />
 
       {/* Authenticated routes */}
@@ -66,6 +66,7 @@ export const AppRoutes: React.FC = () => {
         }
       >
         {/* Landlord-only routes */}
+        <Route path="/landlord/utilities" element={<RoleGuard allowedRole="LANDLORD"><UtilitiesPage /></RoleGuard>} />
         <Route
           path="/landlord/dashboard"
           element={
@@ -118,7 +119,7 @@ export const AppRoutes: React.FC = () => {
           path="/landlord/payments"
           element={
             <RoleGuard allowedRole="LANDLORD">
-              <PaymentList />
+              <Navigate to="/invoices" replace />
             </RoleGuard>
           }
         />
@@ -152,7 +153,7 @@ export const AppRoutes: React.FC = () => {
           path="/tenant/payments"
           element={
             <RoleGuard allowedRole="TENANT">
-              <TenantPayments />
+              <Navigate to="/invoices" replace />
             </RoleGuard>
           }
         />
@@ -166,12 +167,13 @@ export const AppRoutes: React.FC = () => {
         />
 
         {/* Shared Authenticated routes */}
+        <Route path="/cases/:type/:id" element={<CasePage />} />
+        <Route path="/invoices" element={<InvoiceLedger />} />
         <Route path="/notifications" element={<NotificationsPage />} />
-        <Route path="/assistant" element={<AssistantPage />} />
       </Route>
 
       {/* Catch-all */}
       <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    </Routes></React.Suspense>
   );
 };

@@ -1,7 +1,11 @@
+import { Link } from 'react-router-dom';
+import { MaintenanceActions } from './MaintenanceActions';
+import { MaintenanceAttachments } from './MaintenanceAttachments';
+import { MaintenanceTimeline } from './MaintenanceTimeline';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { maintenanceApi } from '../../shared/api';
-import { Maintenance, MaintenanceStatusUpdateRequest, MaintenanceClassifyRequest } from '../../shared/types';
+import { Maintenance, MaintenanceStatusUpdateRequest } from '../../shared/types';
 import {
   Card,
   Button,
@@ -21,9 +25,6 @@ import {
 } from '../../shared/utils/format';
 import {
   Wrench,
-  Sparkles,
-  CheckCircle2,
-  PlayCircle,
 } from 'lucide-react';
 
 export const MaintenanceList: React.FC = () => {
@@ -34,8 +35,6 @@ export const MaintenanceList: React.FC = () => {
   // Dialog states
   const [cancellingRequest, setCancellingRequest] = useState<Maintenance | null>(null);
   const [cancellationReason, setCancellationReason] = useState('');
-  const [classifyingRequest, setClassifyingRequest] = useState<Maintenance | null>(null);
-  const [additionalInfo, setAdditionalInfo] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
 
   const queryClient = useQueryClient();
@@ -72,37 +71,6 @@ export const MaintenanceList: React.FC = () => {
     },
   });
 
-  // Reclassify mutation
-  const classifyMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: MaintenanceClassifyRequest }) =>
-      maintenanceApi.classify(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['maintenance'] });
-      setClassifyingRequest(null);
-      setAdditionalInfo('');
-      setActionError(null);
-    },
-    onError: (err: any) => {
-      setActionError(err.message || 'Không thể phân loại lại bằng AI.');
-    },
-  });
-
-  const handleStartProcessing = (m: Maintenance) => {
-    setActionError(null);
-    statusMutation.mutate({
-      id: m.id,
-      data: { status: 'PROCESSING' },
-    });
-  };
-
-  const handleComplete = (m: Maintenance) => {
-    setActionError(null);
-    statusMutation.mutate({
-      id: m.id,
-      data: { status: 'COMPLETED' },
-    });
-  };
-
   const handleConfirmCancel = () => {
     if (!cancellingRequest) return;
     if (!cancellationReason.trim()) {
@@ -118,15 +86,7 @@ export const MaintenanceList: React.FC = () => {
     });
   };
 
-  const handleConfirmClassify = () => {
-    if (!classifyingRequest) return;
-    classifyMutation.mutate({
-      id: classifyingRequest.id,
-      data: {
-        additional_information: additionalInfo.trim() || undefined,
-      },
-    });
-  };
+
 
   if (error) {
     return (
@@ -260,13 +220,6 @@ export const MaintenanceList: React.FC = () => {
                       </span>
                     </div>
 
-                    {item.ai_summary && (
-                      <div className="text-xs text-primary bg-primary-soft/40 p-2 rounded-control border border-primary/20 flex items-start gap-1.5 max-w-2xl">
-                        <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                        <span>AI tóm tắt: {item.ai_summary}</span>
-                      </div>
-                    )}
-
                     {item.cancellation_reason && (
                       <p className="text-xs text-status-error bg-status-error-soft/60 p-2 rounded-control border border-status-error-border">
                         Lý do hủy: {item.cancellation_reason}
@@ -274,59 +227,11 @@ export const MaintenanceList: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Status Action Buttons */}
-                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setClassifyingRequest(item);
-                        setAdditionalInfo('');
-                      }}
-                      title="Phân loại lại bằng AI"
-                      leftIcon={<Sparkles className="w-3.5 h-3.5 text-accent" />}
-                    >
-                      Phân loại AI
-                    </Button>
-
-                    {item.status === 'PENDING' && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        leftIcon={<PlayCircle className="w-4 h-4" />}
-                        onClick={() => handleStartProcessing(item)}
-                        isLoading={statusMutation.isPending}
-                      >
-                        Tiếp nhận
-                      </Button>
-                    )}
-
-                    {item.status === 'PROCESSING' && (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="text-status-error hover:bg-status-error-soft"
-                          onClick={() => {
-                            setCancellingRequest(item);
-                            setCancellationReason('');
-                          }}
-                        >
-                          Hủy yêu cầu
-                        </Button>
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          leftIcon={<CheckCircle2 className="w-4 h-4" />}
-                          onClick={() => handleComplete(item)}
-                          isLoading={statusMutation.isPending}
-                        >
-                          Hoàn thành
-                        </Button>
-                      </div>
-                    )}
-                  </div>
                 </div>
+                <MaintenanceActions item={item} owner/>
+                <Link className="text-link mt-3 inline-flex min-h-11 items-center text-sm" to={`/cases/maintenance_request/${item.id}`}>Mở hồ sơ & trao đổi</Link>
+                <MaintenanceAttachments id={item.id}/>
+                <MaintenanceTimeline id={item.id}/>
               </Card>
             );
           })}
@@ -382,49 +287,7 @@ export const MaintenanceList: React.FC = () => {
         </div>
       </Dialog>
 
-      {/* AI Reclassify Dialog */}
-      <Dialog
-        isOpen={!!classifyingRequest}
-        onClose={() => setClassifyingRequest(null)}
-        title="Phân loại lại yêu cầu bằng AI"
-        description="Gửi lại nội dung sự cố kèm thông tin bổ sung để mô hình AI phân loại lại danh mục và mức độ ưu tiên."
-      >
-        <div className="space-y-4">
-          <div className="p-3 bg-surface-subtle border border-border rounded-control text-xs text-ink-secondary">
-            <span className="font-semibold text-ink block mb-1">Mô tả sự cố ban đầu:</span>
-            {classifyingRequest?.original_description}
-          </div>
 
-          <Textarea
-            label="Thông tin bổ sung cho AI (Tùy chọn)"
-            placeholder="Ví dụ: Nước tràn ra sàn nhà gây nguy cơ trơn trượt và chập điện..."
-            value={additionalInfo}
-            onChange={(e) => setAdditionalInfo(e.target.value)}
-            rows={3}
-            maxCharacters={2000}
-          />
-
-          <div className="flex justify-end gap-2.5 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setClassifyingRequest(null)}
-              disabled={classifyMutation.isPending}
-            >
-              Hủy
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              onClick={handleConfirmClassify}
-              isLoading={classifyMutation.isPending}
-              leftIcon={<Sparkles className="w-4 h-4" />}
-            >
-              Tiến hành phân loại
-            </Button>
-          </div>
-        </div>
-      </Dialog>
     </div>
   );
 };

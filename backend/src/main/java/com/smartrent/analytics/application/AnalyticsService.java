@@ -57,12 +57,21 @@ public class AnalyticsService {
       int availableRooms,
       double occupancyRate) {}
 
+  private <T> List<T> all(java.util.function.IntFunction<com.smartrent.shared.api.PageResponse<T>> fetch) {
+    var rows=new ArrayList<T>();
+    for(int page=1;page<=1_000_000;page++) {
+      var batch=fetch.apply(page).items(); rows.addAll(batch);
+      if(batch.size()<100) break;
+    }
+    return rows;
+  }
+
   @Transactional(readOnly = true)
   public FinancialSummary getFinancialSummary(Actor actor, Integer targetYear) {
     actor.requireLandlord();
     int year = (targetYear != null) ? targetYear : LocalDate.now(clock).getYear();
 
-    var payments = paymentService.list(actor, null, null, 1, 1000).items();
+    var payments = all(page -> paymentService.list(actor, null, null, page, 100));
 
     BigDecimal totalRev = BigDecimal.ZERO;
     BigDecimal totalPend = BigDecimal.ZERO;
@@ -114,23 +123,23 @@ public class AnalyticsService {
   @Transactional(readOnly = true)
   public OccupancySummary getOccupancySummary(Actor actor) {
     actor.requireLandlord();
-    var properties = propertyService.list(actor, 1, 100).items();
+    var properties = all(page -> propertyService.list(actor, page, 100));
 
     int totalRooms = 0;
     Set<UUID> allRoomIds = new HashSet<>();
 
     for (var prop : properties) {
-      var rooms = roomService.list(actor, prop.id, 1, 100).items();
-      totalRooms += rooms.size();
+      var rooms = all(page -> roomService.list(actor, prop.id, page, 100));
+      totalRooms += (int) rooms.stream().filter(r -> !"INACTIVE".equals(r.status)).count();
       for (var r : rooms) {
-        allRoomIds.add(r.id);
+        if(!"INACTIVE".equals(r.status)) allRoomIds.add(r.id);
       }
     }
 
-    var contracts = contractService.list(actor, null, "ACTIVE", 1, 1000).items();
+    var contracts = all(page -> contractService.list(actor, null, "ACTIVE", page, 100));
     Set<UUID> occupiedRoomIds = new HashSet<>();
     for (var c : contracts) {
-      if (allRoomIds.contains(c.roomId)) {
+      if (allRoomIds.contains(c.roomId) && !c.startDate.isAfter(LocalDate.now(clock)) && !c.endDate.isBefore(LocalDate.now(clock))) {
         occupiedRoomIds.add(c.roomId);
       }
     }
@@ -147,7 +156,7 @@ public class AnalyticsService {
   @Transactional(readOnly = true)
   public byte[] exportPaymentsCsv(Actor actor) {
     actor.requireLandlord();
-    var payments = paymentService.list(actor, null, null, 1, 2000).items();
+    var payments = all(page -> paymentService.list(actor, null, null, page, 100));
 
     StringBuilder sb = new StringBuilder();
     // UTF-8 BOM for Microsoft Excel on Windows to support Vietnamese diacritics

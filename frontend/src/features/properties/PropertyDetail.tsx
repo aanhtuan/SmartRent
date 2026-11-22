@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { propertyApi, roomApi } from '../../shared/api';
+import { RoomDetailsForm } from '../rooms/RoomDetailsForm';
 import { RoomAssetModal } from './RoomAssetModal';
 import { Room, RoomCreateRequest, RoomUpdateRequest } from '../../shared/types';
 import {
@@ -16,7 +17,7 @@ import {
   ErrorState,
   Pagination,
 } from '../../shared/components/ui';
-import { propertyStatusMap, roomStatusMap } from '../../shared/utils/format';
+import { propertyStatusMap, roomStatusMap, formatVND } from '../../shared/utils/format';
 import {
   ArrowLeft,
   Building2,
@@ -29,6 +30,7 @@ import {
 } from 'lucide-react';
 
 export const PropertyDetail: React.FC = () => {
+  const [detailsRoom,setDetailsRoom]=useState<Room | null>(null);
   const { id: propertyId } = useParams<{ id: string }>();
   const [page, setPage] = useState(1);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -249,6 +251,9 @@ export const PropertyDetail: React.FC = () => {
               const statusInfo = roomStatusMap[room.status];
               return (
                 <Card key={room.id} hoverable className="p-4 flex flex-col justify-between">
+                  {room.image_urls?.[0] && <img src={room.image_urls[0]} alt={`Phòng ${room.room_code}`} className="h-36 w-full object-cover rounded-control mb-3" loading="lazy" />}
+                  <p className="text-sm font-semibold text-primary mb-2">{room.monthly_rent!=null ? `${formatVND(room.monthly_rent)}/tháng` : 'Chưa nhập giá thuê'}</p>
+                  <p className="text-xs text-ink-secondary mb-2">{room.area_m2 ? `${room.area_m2} m²` : 'Diện tích chưa xác minh'}</p>
                   <div className="flex items-start justify-between">
                     <div>
                       <span className="text-xs text-ink-muted block uppercase tracking-wider font-semibold">
@@ -261,6 +266,9 @@ export const PropertyDetail: React.FC = () => {
                     </Badge>
                   </div>
 
+                  <p className="text-xs text-ink-secondary mt-3">{room.description}</p>
+                  {room.source_url && <a href={room.source_url} target="_blank" rel="noreferrer" className="text-xs text-primary mt-2">Dữ liệu demo · Nguồn Roovea</a>}
+                  <Button variant="outline" size="sm" onClick={()=>setDetailsRoom(room)}>Thông tin / Giá thuê</Button>
                   <div className="pt-3 border-t border-border mt-4 flex items-center justify-end gap-1">
                     <Button
                       variant="ghost"
@@ -306,6 +314,7 @@ export const PropertyDetail: React.FC = () => {
         />
       </div>
 
+      {detailsRoom && <RoomDetailsForm room={detailsRoom} onClose={()=>setDetailsRoom(null)} />}
       {/* Create Room Dialog */}
       <Dialog
         isOpen={isCreateOpen}

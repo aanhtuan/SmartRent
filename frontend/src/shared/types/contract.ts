@@ -1,4 +1,4 @@
-export type ContractStatus = 'ACTIVE' | 'TERMINATED' | 'EXPIRED';
+export type ContractStatus = 'ACTIVE' | 'TERMINATED' | 'EXPIRED' | 'DRAFT' | 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'CANCELLED';
 
 export interface Contract {
   id: string;
@@ -7,6 +7,14 @@ export interface Contract {
   start_date: string;
   end_date: string;
   status: ContractStatus;
+  legacy_activation?: boolean;
+  landlord_handover_at?: string|null;
+  tenant_handover_at?: string|null;
+  activation_at?: string|null;
+  payment_day?: number|null;
+  terms?: string|null;
+  monthly_rent?: number | null;
+  deposit_amount?: number | null;
   tenant_signature?: string | null;
   tenant_signed_at?: string | null;
   landlord_signature?: string | null;
@@ -18,7 +26,11 @@ export interface ContractCreateRequest {
   room_id: string;
   start_date: string;
   end_date: string;
-  status?: 'ACTIVE';
+  status?: 'DRAFT';
+  payment_day?: number|null;
+  terms?: string|null;
+  monthly_rent?: number;
+  deposit_amount?: number;
 }
 
 export interface ContractPatchRequest {

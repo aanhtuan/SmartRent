@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { ForgotPasswordModal } from './ForgotPasswordModal';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../shared/context/AuthContext';
 import { Button, Input } from '../../shared/components/ui';
-import { Building2, Sparkles, AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Building2, AlertCircle, ArrowRight } from 'lucide-react';
 import { ApiError } from '../../shared/types';
 
 export const LoginPage: React.FC = () => {
-  const [isForgotOpen, setIsForgotOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -56,16 +54,6 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const fillDemoAccount = (role: 'LANDLORD' | 'TENANT') => {
-    if (role === 'LANDLORD') {
-      setEmail('landlord.one@smartrent.test');
-    } else {
-      setEmail('tenant.one@smartrent.test');
-    }
-    setPassword('');
-    setError(null);
-  };
-
   return (
     <div className="min-h-screen bg-background flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center mb-8">
@@ -75,7 +63,7 @@ export const LoginPage: React.FC = () => {
         </div>
         <h2 className="text-3xl font-bold tracking-tight text-ink">SmartRent</h2>
         <p className="mt-2 text-sm text-ink-secondary">
-          Hệ thống quản lý thuê trọ thông minh hỗ trợ bởi AI
+          Hệ thống quản lý phòng trọ nội bộ
         </p>
       </div>
 
@@ -131,41 +119,9 @@ export const LoginPage: React.FC = () => {
             </Button>
           </form>
 
-          <div className="mt-4 pt-4 border-t border-border text-center text-xs text-ink-secondary">
-            <span>Chưa có tài khoản? </span>
-            <Link to="/register" className="font-semibold text-primary hover:underline">
-              Đăng ký ngay
-            </Link>
-          </div>
-
-          {/* Synthetic Demo Account Helper */}
-          <div className="mt-8 pt-6 border-t border-border">
-            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-muted mb-3">
-              <Sparkles className="w-3.5 h-3.5 text-accent" />
-              <span>Tài khoản thử nghiệm (Môi trường phát triển)</span>
-            </div>
-            <p className="text-xs text-ink-muted mb-3">
-              Chọn email mẫu và nhập mật khẩu do người quản trị cung cấp.
-            </p>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => fillDemoAccount('LANDLORD')}
-                className="flex items-center justify-center gap-1.5 p-2.5 text-xs font-medium text-ink bg-surface-subtle border border-border hover:border-primary/40 hover:bg-primary-soft/30 rounded-control transition-all text-left"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
-                <span>Chủ trọ mẫu</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemoAccount('TENANT')}
-                className="flex items-center justify-center gap-1.5 p-2.5 text-xs font-medium text-ink bg-surface-subtle border border-border hover:border-accent/40 hover:bg-accent-soft/30 rounded-control transition-all text-left"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 text-accent shrink-0" />
-                <span>Khách thuê mẫu</span>
-              </button>
-            </div>
-          </div>
+          <p className="mt-4 text-center text-xs text-ink-secondary">
+            Tài khoản người thuê do chủ trọ cấp. Vui lòng liên hệ chủ trọ để được truy cập.
+          </p>
         </div>
 
         {/* Security notice footer */}
@@ -174,10 +130,6 @@ export const LoginPage: React.FC = () => {
         </p>
       </div>
 
-      <ForgotPasswordModal
-        isOpen={isForgotOpen}
-        onClose={() => setIsForgotOpen(false)}
-      />
     </div>
   );
 };

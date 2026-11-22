@@ -1,5 +1,7 @@
 # Room API
 
+> Current RP2-20261117 implementation extension: [rental platform API](rental-platform-api.md). New contract creation uses DRAFT plus explicit confirmation/deposit/handover activation. Earlier ACTIVE lifecycle descriptions below document the retained legacy flow; they do not bypass new activation gates.
+
 > Sprint 0 revision: see the [decision baseline](../../docs/sprint-0-decisions.md). New ownership/lifecycle/billing/preview policies are working baseline until the named review gate passes; this document is a design artifact, not implemented behavior. Canonical FR IDs follow Requirement Analysis.
 
 All endpoints require Bearer authentication. Manager/Landlord access is limited to rooms under owned properties; Tenant may read only a room associated with an active own contract.
@@ -17,3 +19,12 @@ The REST `DELETE` action intentionally performs a soft deactivation (`status: IN
 ## Occupancy and lifecycle (WB D05/D06)
 
 Response status is INACTIVE when administratively deactivated; otherwise OCCUPIED exactly when an ACTIVE contract covers today in the business timezone, else AVAILABLE. A stored occupancy projection cannot be used as proof of tenancy. Client PATCH cannot set OCCUPIED or force AVAILABLE while occupied; status PATCH is administrative deactivation/reactivation subject to the same checks. New room defaults AVAILABLE. Deactivation rejects current/future ACTIVE reservations and open maintenance (422), not only today's occupancy. Tenant reads room only during effective own tenancy. Contracts and Room communicate through public use cases and lock/recheck lifecycle writes consistently.
+
+## Local operations room details — 2026-11-17
+
+Room view includes `monthly_rent`, `area_m2`, `description`, `source_url` and
+`image_urls`. `PATCH /api/rooms/{id}/details` replaces those details for the owning
+landlord only. Unknown price/area may be null; area must otherwise be positive.
+Image paths are bounded local `/demo/roovea/` paths; source attribution is HTTPS.
+These fields do not grant tenancy, change room occupancy or edit existing
+contract terms. Roovea-derived rooms are clearly labelled local demonstrations.

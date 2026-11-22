@@ -9,6 +9,9 @@ import java.util.UUID;
 @Entity
 @Table(name = "maintenance_requests")
 class MaintenanceRecord extends StoredRecord {
+  @Column(name="workflow_revision") public long workflowRevision;
+  @Column(name="completion_note") public String completionNote;
+
   @Column(name = "tenant_profile_id")
   public UUID tenantProfileId;
 

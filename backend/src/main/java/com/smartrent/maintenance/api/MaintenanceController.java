@@ -26,11 +26,21 @@ public class MaintenanceController {
   }
 
   public record Create(
-      UUID roomId, String originalDescription, UUID submissionKey, String previewToken) {}
+      UUID roomId,
+      String originalDescription,
+      UUID submissionKey,
+      String previewToken,
+      String category,
+      String priority) {}
 
   public record Preview(UUID roomId, String originalDescription) {}
 
-  public record Status(String status, String cancellationReason) {}
+  public record Status(
+      String status,
+      String cancellationReason,
+      String completionNote,
+      Long revision,
+      UUID submissionKey) {}
 
   public record Classify(String additionalInformation) {}
 
@@ -47,7 +57,9 @@ public class MaintenanceController {
       String status,
       String cancellationReason,
       Instant createdAt,
-      Instant updatedAt) {}
+      Instant updatedAt,
+      long workflowRevision,
+      String completionNote) {}
 
   private View view(Maintenance m) {
     return new View(
@@ -63,7 +75,9 @@ public class MaintenanceController {
         m.status,
         m.cancellationReason,
         m.createdAt,
-        m.updatedAt);
+        m.updatedAt,
+        m.workflowRevision,
+        m.completionNote);
   }
 
   @GetMapping
@@ -79,19 +93,34 @@ public class MaintenanceController {
 
   @PostMapping
   ResponseEntity<?> submit(@RequestBody Create b) {
+    if ((b.category() != null || b.priority() != null) && b.previewToken() != null)
+      throw ApiFailure.invalid();
     var r =
-        service.submit(
-            Actor.current(),
-            b.roomId(),
-            b.originalDescription(),
-            b.submissionKey(),
-            b.previewToken());
+        (b.category() != null || b.priority() != null)
+            ? service.submitManual(
+                Actor.current(),
+                b.roomId(),
+                b.originalDescription(),
+                b.submissionKey(),
+                b.category(),
+                b.priority())
+            : service.submit(
+                Actor.current(),
+                b.roomId(),
+                b.originalDescription(),
+                b.submissionKey(),
+                b.previewToken());
     return ResponseEntity.status(r.created() ? 201 : 200).body(view(r.value()));
   }
 
   @PostMapping("/preview")
   Object preview(@RequestBody Preview b) {
     return ai.preview(Actor.current(), b.roomId(), b.originalDescription());
+  }
+
+  @GetMapping("/{id}/history")
+  Object history(@PathVariable UUID id) {
+    return service.history(Actor.current(), id);
   }
 
   @GetMapping("/{id}")
@@ -101,7 +130,14 @@ public class MaintenanceController {
 
   @PatchMapping("/{id}/status")
   Object status(@PathVariable UUID id, @RequestBody Status b) {
-    return view(service.status(Actor.current(), id, b.status(), b.cancellationReason()));
+    String note = "CANCELLED".equals(b.status()) ? b.cancellationReason() : b.completionNote();
+    // Existing clients may omit a key for legacy receive/cancel operations. New
+    // confirmation commands always include one from the UI.
+    return view(
+        b.submissionKey() == null
+            ? service.status(Actor.current(), id, b.status(), note, b.revision())
+            : service.command(
+                Actor.current(), id, b.status(), note, b.revision(), b.submissionKey()));
   }
 
   @PostMapping("/{id}/classify")

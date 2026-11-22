@@ -120,7 +120,6 @@ public class PaymentController {
 
   @PostMapping("/api/webhooks/payment")
   Object webhook(@RequestBody WebhookBody b) {
-    var p = service.processWebhookPayment(b.reference(), b.amount());
-    return Map.of("success", true, "payment_id", p.id, "status", p.status);
+    throw new com.smartrent.shared.api.ApiFailure(422,"PAYMENT_PROVIDER_NOT_CONFIGURED","Automatic bank reconciliation is not configured. Record a verified receipt instead.");
   }
 }

@@ -14,13 +14,32 @@ import org.springframework.web.bind.annotation.*;
 public class TenantController {
   private final TenantService service;
   private final TenantAccess access;
+  private final TenantOnboarding onboarding;
 
-  public TenantController(TenantService s, TenantAccess a) {
+  public TenantController(TenantService s, TenantAccess a, TenantOnboarding onboarding) {
     service = s;
     access = a;
+    this.onboarding = onboarding;
   }
 
   public record Create(UUID userId, String fullName, String phoneNumber) {}
+
+  public record Provision(String email, String password, String fullName, String phoneNumber) {
+    @Override public String toString() { return "Provision[REDACTED]"; }
+  }
+
+  @PostMapping("/provision")
+  @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+  Object provision(@RequestBody Provision b) {
+    return view(onboarding.create(Actor.current(), b.email(), b.password(), b.fullName(), b.phoneNumber()));
+  }
+
+  public record Intake(String code, String fullName, String phoneNumber) {}
+  @PostMapping("/intake")
+  @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+  Object intake(@RequestBody Intake b) {
+    return view(service.receive(Actor.current(), b.code(), b.fullName(), b.phoneNumber()));
+  }
 
   public record Patch(String fullName, String phoneNumber) {}
 

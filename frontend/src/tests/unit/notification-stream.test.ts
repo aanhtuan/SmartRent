@@ -1,63 +1,38 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
-import { useNotificationsStream, StreamNotification } from '../../shared/hooks/useNotificationsStream';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { renderHook, waitFor } from '@testing-library/react';
+import { useNotificationsStream } from '../../shared/hooks/useNotificationsStream';
+import { setAccessToken } from '../../shared/api/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
-// Mock EventSource
-class MockEventSource {
-  listeners: Record<string, ((e: any) => void)[]> = {};
-  onerror: (() => void) | null = null;
-  close = vi.fn();
+const wrapper = ({ children }: { children: React.ReactNode }) => React.createElement(QueryClientProvider, { client: new QueryClient() }, children);
 
-  constructor(public url: string) {}
+describe('Bearer authenticated notification stream', () => {
+  beforeEach(() => { setAccessToken('test-stream-token'); });
+  afterEach(() => { setAccessToken(null); vi.unstubAllGlobals(); });
 
-  addEventListener(event: string, callback: (e: any) => void) {
-    if (!this.listeners[event]) this.listeners[event] = [];
-    this.listeners[event].push(callback);
-  }
-
-  dispatchEvent(event: string, data: any) {
-    const handlers = this.listeners[event] || [];
-    handlers.forEach((h) => h({ data }));
-  }
-}
-
-describe('useNotificationsStream Hook', () => {
-  let mockEventSourceInstance: MockEventSource;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    (globalThis as any).EventSource = vi.fn((url: string) => {
-      mockEventSourceInstance = new MockEventSource(url);
-      return mockEventSourceInstance;
-    });
+  it('authenticates with a header, handles split events and aborts on unmount', async () => {
+    const payload={type:'PAYMENT_UPDATED',sourceType:'payment',sourceId:'fixture',message:'Đã thu tiền'};
+    const bytes=new TextEncoder().encode(`event:notification\ndata:${JSON.stringify(payload)}\n\n`);
+    const stream=new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(bytes.slice(0,20)); controller.enqueue(bytes.slice(20)); } });
+    const fetchMock=vi.fn().mockResolvedValue(new Response(stream,{headers:{'Content-Type':'text/event-stream'}}));
+    vi.stubGlobal('fetch',fetchMock);
+    const received=vi.fn();
+    const {unmount}=renderHook(()=>useNotificationsStream(received),{wrapper});
+    await waitFor(()=>expect(received).toHaveBeenCalledWith(payload));
+    expect(fetchMock).toHaveBeenCalledWith('/api/notifications/stream',expect.objectContaining({headers:{Accept:'text/event-stream',Authorization:'Bearer test-stream-token'},credentials:'omit'}));
+    const signal=fetchMock.mock.calls[0][1].signal as AbortSignal;
+    unmount(); expect(signal.aborted).toBe(true);
   });
 
-  it('subscribes to SSE stream and forwards notifications to callback', () => {
-    const queryClient = new QueryClient();
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      React.createElement(QueryClientProvider, { client: queryClient }, children)
-    );
+  it('does not connect without an authenticated session', () => {
+    setAccessToken(null); const fetchMock=vi.fn(); vi.stubGlobal('fetch',fetchMock);
+    renderHook(()=>useNotificationsStream(),{wrapper}); expect(fetchMock).not.toHaveBeenCalled();
+  });
 
-    const onNotification = vi.fn();
-    const { unmount } = renderHook(() => useNotificationsStream(onNotification), { wrapper });
-
-    expect(globalThis.EventSource).toHaveBeenCalledWith('/api/notifications/stream');
-
-    const sampleNotification: StreamNotification = {
-      type: 'PAYMENT_RECEIVED',
-      sourceType: 'payment',
-      sourceId: 'pay-123',
-      message: 'Hóa đơn đã được thanh toán',
-    };
-
-    // Simulate SSE event from backend
-    mockEventSourceInstance.dispatchEvent('notification', JSON.stringify(sampleNotification));
-
-    expect(onNotification).toHaveBeenCalledWith(sampleNotification);
-
-    unmount();
-    expect(mockEventSourceInstance.close).toHaveBeenCalled();
+  it('stops on authentication rejection', async () => {
+    const fetchMock=vi.fn().mockResolvedValue(new Response('',{status:401}));vi.stubGlobal('fetch',fetchMock);
+    const received=vi.fn();const {unmount}=renderHook(()=>useNotificationsStream(received),{wrapper});
+    await waitFor(()=>expect(fetchMock).toHaveBeenCalledTimes(1));expect(received).not.toHaveBeenCalled();unmount();
   });
 });

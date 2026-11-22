@@ -79,8 +79,8 @@ class FinancialAnalyticsTests {
     p3.amount = new BigDecimal("5000000");
     p3.status = "OVERDUE";
 
-    when(paymentService.list(eq(landlord), any(), any(), eq(1), eq(1000)))
-        .thenReturn(new PageResponse<>(List.of(p1, p2, p3), 1, 1000));
+    when(paymentService.list(eq(landlord), any(), any(), eq(1), eq(100)))
+        .thenReturn(new PageResponse<>(List.of(p1, p2, p3), 1, 100));
 
     when(paymentService.status(p1)).thenReturn("PAID");
     when(paymentService.status(p2)).thenReturn("PENDING");
@@ -133,9 +133,10 @@ class FinancialAnalyticsTests {
         .thenReturn(new PageResponse<>(List.of(r1, r2), 1, 100));
 
     Contract activeContract = new Contract();
+    activeContract.startDate=LocalDate.of(2026,1,1); activeContract.endDate=LocalDate.of(2027,1,1);
     activeContract.roomId = r1.id;
-    when(contractService.list(eq(landlord), any(), eq("ACTIVE"), eq(1), eq(1000)))
-        .thenReturn(new PageResponse<>(List.of(activeContract), 1, 1000));
+    when(contractService.list(eq(landlord), any(), eq("ACTIVE"), eq(1), eq(100)))
+        .thenReturn(new PageResponse<>(List.of(activeContract), 1, 100));
 
     var occupancy = service.getOccupancySummary(landlord);
 
@@ -154,8 +155,8 @@ class FinancialAnalyticsTests {
     p.amount = new BigDecimal("4000000");
     p.contractId = UUID.randomUUID();
 
-    when(paymentService.list(eq(landlord), any(), any(), eq(1), eq(2000)))
-        .thenReturn(new PageResponse<>(List.of(p), 1, 2000));
+    when(paymentService.list(eq(landlord), any(), any(), eq(1), eq(100)))
+        .thenReturn(new PageResponse<>(List.of(p), 1, 100));
     when(paymentService.status(p)).thenReturn("PAID");
 
     byte[] bytes = service.exportPaymentsCsv(landlord);

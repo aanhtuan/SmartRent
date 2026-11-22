@@ -352,7 +352,7 @@ export const PaymentList: React.FC = () => {
             </label>
             <Select
               value={contractId}
-              onChange={(e) => setContractId(e.target.value)}
+              onChange={(e) => { setContractId(e.target.value); const c=contracts.find(c=>c.id===e.target.value); setAmount(c?.monthly_rent!=null?String(c.monthly_rent):''); }}
               options={contracts.map((c) => ({
                 value: c.id,
                 label: `Phòng ID ${c.room_id.slice(0, 8)}... (${c.start_date} đến ${c.end_date})`,

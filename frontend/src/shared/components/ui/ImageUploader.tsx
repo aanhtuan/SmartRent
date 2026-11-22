@@ -1,10 +1,11 @@
+import { MediaImage } from './MediaImage';
 import React, { useState, useRef } from 'react';
 import { mediaApi } from '../../api/mediaApi';
 import { MediaFile } from '../../types';
 import { Upload, X, Image as ImageIcon, Loader2 } from 'lucide-react';
 
 interface ImageUploaderProps {
-  targetType: 'MAINTENANCE' | 'ROOM' | 'PROPERTY';
+  targetType: 'MAINTENANCE' | 'ROOM' | 'PROPERTY' | 'CONTRACT' | 'INVOICE';
   targetId?: string;
   files: MediaFile[];
   onFileUploaded: (file: MediaFile) => void;
@@ -57,16 +58,16 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <label className="block text-xs font-medium text-ink-secondary flex items-center gap-1.5">
+        <span className="block text-sm font-medium text-ink-secondary flex items-center gap-1.5">
           <ImageIcon className="w-4 h-4 text-primary" />
           Hình ảnh đính kèm ({files.length}/{maxFiles})
-        </label>
+        </span>
         {files.length < maxFiles && (
           <button
             type="button"
             disabled={isUploading}
             onClick={() => fileInputRef.current?.click()}
-            className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+            className="min-h-11 text-sm font-semibold text-primary hover:underline flex items-center gap-1"
           >
             {isUploading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -99,11 +100,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
               key={file.id}
               className="relative group rounded-xl overflow-hidden border border-border bg-surface-subtle aspect-square"
             >
-              <img
-                src={file.url}
-                alt={file.file_name}
-                className="w-full h-full object-cover"
-              />
+              <MediaImage file={file} className="w-full h-full object-cover rounded-control" />
               {onFileDeleted && (
                 <button
                   type="button"

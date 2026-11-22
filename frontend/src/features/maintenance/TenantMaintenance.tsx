@@ -1,12 +1,16 @@
-import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { MaintenanceTimeline } from './MaintenanceTimeline';
+import React, { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {apiClient} from '../../shared/api/client';
 import { maintenanceApi, contractApi, mediaApi } from '../../shared/api';
 import {
   Maintenance,
   MaintenanceCreateRequest,
-  MaintenancePreviewRequest,
-  MaintenancePreviewResponse,
   MediaFile,
+  MaintenanceCategory,
+  MaintenancePriority,
+  MaintenancePreviewResponse,
 } from '../../shared/types';
 import {
   Card,
@@ -26,15 +30,12 @@ import {
   maintenanceCategoryMap,
   maintenancePriorityMap,
   maintenanceStatusMap,
-  aiClassificationStatusMap,
 } from '../../shared/utils/format';
 import {
+  AlertTriangle,
   Wrench,
   Plus,
-  Sparkles,
-  AlertTriangle,
   Send,
-  RotateCcw,
 } from 'lucide-react';
 
 export const TenantMaintenance: React.FC = () => {
@@ -42,15 +43,16 @@ export const TenantMaintenance: React.FC = () => {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedDetail, setSelectedDetail] = useState<Maintenance | null>(null);
 
-  // Workflow states
-  const [step, setStep] = useState<'INPUT' | 'PREVIEW'>('INPUT');
   const [selectedRoomId, setSelectedRoomId] = useState('');
   const [description, setDescription] = useState('');
+  const [category,setCategory]=useState<MaintenanceCategory>('OTHER');
+  const [priority,setPriority]=useState<MaintenancePriority>('MEDIUM');
   const [uploadedFiles, setUploadedFiles] = useState<MediaFile[]>([]);
+  const submission=useRef({input:'',key:crypto.randomUUID()});
+  const [preview,setPreview]=useState<MaintenancePreviewResponse|null>(null);
+  const [previewBusy,setPreviewBusy]=useState(false);
+  const caps=useQuery({queryKey:['runtime-capabilities'],queryFn:()=>apiClient<{ai_enabled:boolean}>('/api/runtime-capabilities')});
   const [formError, setFormError] = useState<string | null>(null);
-
-  // AI preview result
-  const [previewResult, setPreviewResult] = useState<MaintenancePreviewResponse | null>(null);
 
   const queryClient = useQueryClient();
 
@@ -84,26 +86,11 @@ export const TenantMaintenance: React.FC = () => {
     enabled: !!selectedDetail?.id,
   });
 
-  // AI Preview mutation
-  const previewMutation = useMutation({
-    mutationFn: (data: MaintenancePreviewRequest) => maintenanceApi.preview(data),
-    onSuccess: (result) => {
-      setPreviewResult(result);
-      setStep('PREVIEW');
-      setFormError(null);
-    },
-    onError: () => {
-      // If AI fails or returns error, provide safe fallback
-      setFormError(
-        'Không thể phân tích bằng AI vào lúc này. Bạn vẫn có thể gửi yêu cầu trực tiếp đến chủ nhà.'
-      );
-    },
-  });
-
   // Submit maintenance mutation
   const submitMutation = useMutation({
     mutationFn: (data: MaintenanceCreateRequest) => maintenanceApi.submit(data),
-    onSuccess: () => {
+    onSuccess: (created) => {
+      setSelectedDetail(created);
       queryClient.invalidateQueries({ queryKey: ['maintenance'] });
       setIsCreateOpen(false);
       resetWorkflow();
@@ -118,12 +105,10 @@ export const TenantMaintenance: React.FC = () => {
   });
 
   const resetWorkflow = () => {
-    setStep('INPUT');
     setSelectedRoomId('');
     setDescription('');
     setUploadedFiles([]);
-    setPreviewResult(null);
-    setFormError(null);
+    setFormError(null);setPreview(null);
   };
 
   const handleOpenCreate = () => {
@@ -135,48 +120,21 @@ export const TenantMaintenance: React.FC = () => {
     setIsCreateOpen(true);
   };
 
-  const handleRunAiPreview = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedRoomId) {
-      setFormError('Vui lòng chọn phòng cần báo sửa chữa.');
-      return;
-    }
-    if (!description.trim()) {
-      setFormError('Vui lòng mô tả chi tiết sự cố gặp phải.');
-      return;
-    }
-    setFormError(null);
-    // Exact original description preserved without arbitrary trimming
-    previewMutation.mutate({
-      room_id: selectedRoomId,
-      original_description: description,
-    });
-  };
-
-  // Explicit confirmation submit (using AI preview token)
-  const handleConfirmSubmit = () => {
-    if (!selectedRoomId || !description) return;
-    const submissionKey = crypto.randomUUID();
-    submitMutation.mutate({
-      room_id: selectedRoomId,
-      original_description: description,
-      submission_key: submissionKey,
-      preview_token: previewResult?.preview_token || null,
-    });
-  };
-
   // Safe manual fallback submit (without AI)
   const handleManualFallbackSubmit = () => {
     if (!selectedRoomId || !description.trim()) {
       setFormError('Vui lòng chọn phòng và mô tả sự cố.');
       return;
     }
-    const submissionKey = crypto.randomUUID();
+    const input=JSON.stringify([selectedRoomId,description,category,priority]);
+    if(input!==submission.current.input)submission.current={input,key:crypto.randomUUID()};
+    const submissionKey = submission.current.key;
     submitMutation.mutate({
       room_id: selectedRoomId,
       original_description: description,
       submission_key: submissionKey,
       preview_token: null,
+      category,priority,
     });
   };
 
@@ -200,7 +158,7 @@ export const TenantMaintenance: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-ink">Yêu cầu sửa chữa</h1>
           <p className="text-xs sm:text-sm text-ink-secondary mt-1">
-            Báo cáo sự cố thiết bị hoặc yêu cầu bảo trì tiện ích phòng với sự trợ giúp của AI.
+            Gửi sự cố hoặc phản ánh để chủ trọ tiếp nhận và xử lý.
           </p>
         </div>
         <Button
@@ -298,11 +256,10 @@ export const TenantMaintenance: React.FC = () => {
       <Dialog
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
-        title={step === 'INPUT' ? 'Báo sự cố tiện ích phòng' : 'Xem trước phân tích AI'}
+        title="Báo sự cố hoặc phản ánh"
         maxWidth="lg"
       >
-        {step === 'INPUT' ? (
-          <form onSubmit={handleRunAiPreview} className="space-y-4">
+          <form onSubmit={(e) => { e.preventDefault(); handleManualFallbackSubmit(); }} className="space-y-4">
             {formError && (
               <div className="p-3 bg-status-error-soft text-status-error border border-status-error-border rounded-control text-xs">
                 {formError}
@@ -329,176 +286,18 @@ export const TenantMaintenance: React.FC = () => {
               rows={4}
               required
               maxCharacters={5000}
-              helperText="Mô tả càng chi tiết sẽ giúp AI phân loại chính xác mức độ ưu tiên và vật tư cần chuẩn bị."
+              helperText="Mô tả rõ vị trí, tình trạng và thời điểm xảy ra để chủ trọ xử lý."
             />
 
-            <ImageUploader
-              targetType="MAINTENANCE"
-              files={uploadedFiles}
-              onFileUploaded={(newFile) => setUploadedFiles((prev) => [...prev, newFile])}
-              onFileDeleted={(deletedId) =>
-                setUploadedFiles((prev) => prev.filter((f) => f.id !== deletedId))
-              }
-              maxFiles={4}
-            />
+            <div className="grid gap-4 sm:grid-cols-2"><Select label="Loại vấn đề" value={category} onChange={e=>setCategory(e.target.value as MaintenanceCategory)} options={Object.entries(maintenanceCategoryMap).map(([value,label])=>({value,label}))}/><Select label="Mức độ ưu tiên" value={priority} onChange={e=>setPriority(e.target.value as MaintenancePriority)} options={Object.entries(maintenancePriorityMap).map(([value,state])=>({value,label:state.label}))}/></div>
+            {caps.data?.ai_enabled&&<div className="space-y-3 rounded-control border border-border p-4"><p className="text-sm">AI đọc mô tả bạn nhập để đề xuất. Kiểm tra rồi chọn áp dụng; gửi yêu cầu là bước riêng.</p><Button type="button" variant="outline" isLoading={previewBusy} disabled={!description.trim()||!selectedRoomId} onClick={async()=>{setPreviewBusy(true);setFormError(null);try{setPreview(await maintenanceApi.preview({room_id:selectedRoomId,original_description:description}));}catch(e){setFormError(e instanceof Error?e.message:'AI chưa khả dụng. Bạn vẫn có thể gửi thủ công.');}finally{setPreviewBusy(false);}}}>Gợi ý loại vấn đề và thông tin cần bổ sung</Button>{preview&&<div className="space-y-3 text-sm">{preview.classification?<><p>{preview.classification.summary}</p>{preview.classification.missing_information.map((x,i)=><p key={i}>Cần bổ sung: {x}</p>)}<Button type="button" variant="outline" disabled={preview.original_description!==description||preview.room_id!==selectedRoomId} onClick={()=>{setCategory(preview.classification!.category);setPriority(preview.classification!.priority);}}>Áp dụng loại và mức ưu tiên đề xuất</Button></>:<p role="status">AI chưa trả được gợi ý hợp lệ. Nội dung vẫn được giữ để gửi thủ công.</p>}</div>}</div>}
+            <p className="text-sm text-ink-secondary">Sau khi gửi yêu cầu, bạn có thể thêm ảnh vào hồ sơ sự cố.</p>
 
-            <div className="p-3 bg-surface-subtle border border-border rounded-control flex items-start gap-2.5 text-xs text-ink-secondary">
-              <Sparkles className="w-4 h-4 text-accent shrink-0 mt-0.5" />
-              <span>
-                Hệ thống sẽ gửi mô tả đến mô hình AI để tự động phân loại chuyên mục và mức độ ưu tiên trước khi bạn xác nhận gửi.
-              </span>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleManualFallbackSubmit}
-                isLoading={submitMutation.isPending}
-                disabled={previewMutation.isPending}
-              >
-                Gửi trực tiếp không dùng AI
-              </Button>
-
-              <div className="flex items-center gap-2.5 w-full sm:w-auto">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsCreateOpen(false)}
-                  disabled={previewMutation.isPending}
-                >
-                  Hủy
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  isLoading={previewMutation.isPending}
-                  leftIcon={<Sparkles className="w-4 h-4" />}
-                >
-                  Phân tích với AI
-                </Button>
-              </div>
+            <div className="flex justify-end gap-3 pt-3">
+              <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Hủy</Button>
+              <Button type="submit" isLoading={submitMutation.isPending} leftIcon={<Send className="w-4 h-4" />}>Gửi yêu cầu</Button>
             </div>
           </form>
-        ) : (
-          /* STEP 2: PREVIEW RESULT & EXPLICIT CONFIRMATION */
-          <div className="space-y-5 animate-in fade-in-50 duration-200">
-            {formError && (
-              <div className="p-3 bg-status-error-soft text-status-error border border-status-error-border rounded-control text-xs">
-                {formError}
-              </div>
-            )}
-
-            {/* AI Suggestion Box */}
-            <div className="p-4 bg-primary-soft/30 border border-primary/20 rounded-container space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary uppercase tracking-wider">
-                  <Sparkles className="w-4 h-4" />
-                  Đề xuất từ AI
-                </span>
-                {previewResult?.ai_classification_status && (
-                  <Badge
-                    variant={
-                      aiClassificationStatusMap[previewResult.ai_classification_status].variant
-                    }
-                    size="sm"
-                  >
-                    {aiClassificationStatusMap[previewResult.ai_classification_status].label}
-                  </Badge>
-                )}
-              </div>
-
-              {previewResult?.classification ? (
-                <div className="space-y-3 pt-1">
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div>
-                      <span className="text-ink-muted block">Chuyên mục đề xuất</span>
-                      <strong className="text-ink font-semibold text-sm">
-                        {maintenanceCategoryMap[previewResult.classification.category]}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="text-ink-muted block">Mức độ ưu tiên</span>
-                      <strong className="text-ink font-semibold text-sm">
-                        {maintenancePriorityMap[previewResult.classification.priority].label}
-                      </strong>
-                    </div>
-                  </div>
-
-                  {previewResult.classification.summary && (
-                    <div>
-                      <span className="text-xs text-ink-muted block">Tóm lược sự cố</span>
-                      <p className="text-sm font-medium text-ink bg-surface p-2.5 rounded-control border border-border mt-1">
-                        {previewResult.classification.summary}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Missing information warning if any */}
-                  {previewResult.classification.missing_information?.length > 0 && (
-                    <div className="p-3 bg-status-warning-soft border border-status-warning-border rounded-control text-xs text-status-warning space-y-1">
-                      <div className="flex items-center gap-1.5 font-bold">
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        <span>AI khuyến nghị bổ sung thông tin sau để xử lý nhanh hơn:</span>
-                      </div>
-                      <ul className="list-disc list-inside space-y-0.5 text-ink-secondary pl-1">
-                        {previewResult.classification.missing_information.map((item, idx) => (
-                          <li key={idx}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <p className="text-xs text-ink-secondary">
-                  Mô hình AI chưa thể phân loại chi tiết. Bạn có thể gửi sự cố như mô tả ban đầu.
-                </p>
-              )}
-            </div>
-
-            {/* Original description confirmation */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
-                Nội dung mô tả nguyên bản gửi chủ nhà
-              </label>
-              <div className="p-3 bg-surface-subtle border border-border rounded-control text-xs text-ink font-mono whitespace-pre-wrap">
-                {description}
-              </div>
-            </div>
-
-            {/* Disclaimer */}
-            <p className="text-[11px] text-ink-muted italic">
-              * Kết quả phân tích của AI chỉ mang tính tham khảo. Chủ nhà sẽ trực tiếp xác nhận và sắp xếp phương án xử lý thực tế.
-            </p>
-
-            {/* Actions */}
-            <div className="flex items-center justify-between gap-3 pt-3 border-t border-border">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setStep('INPUT')}
-                leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-                disabled={submitMutation.isPending}
-              >
-                Sửa lại mô tả
-              </Button>
-
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="primary"
-                  onClick={handleConfirmSubmit}
-                  isLoading={submitMutation.isPending}
-                  leftIcon={<Send className="w-4 h-4" />}
-                >
-                  Xác nhận gửi yêu cầu
-                </Button>
-              </div>
-            </div>
-          </div>
-        )}
       </Dialog>
 
       {/* Request Details View Dialog */}
@@ -528,42 +327,9 @@ export const TenantMaintenance: React.FC = () => {
               </p>
             </div>
 
-            {detailMedia && detailMedia.length > 0 && (
-              <div className="space-y-1.5">
-                <span className="text-xs text-ink-muted block uppercase font-semibold">
-                  Hình ảnh minh chứng ({detailMedia.length})
-                </span>
-                <div className="grid grid-cols-3 gap-2">
-                  {detailMedia.map((m) => (
-                    <a
-                      key={m.id}
-                      href={m.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block rounded-lg overflow-hidden border border-border aspect-square group bg-surface-subtle"
-                    >
-                      <img
-                        src={m.url}
-                        alt={m.file_name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                      />
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {selectedDetail.ai_summary && (
-              <div className="space-y-1">
-                <span className="text-xs text-primary font-bold flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Tóm tắt AI
-                </span>
-                <p className="text-xs text-ink-secondary bg-primary-soft/30 p-2.5 rounded-control border border-primary/20">
-                  {selectedDetail.ai_summary}
-                </p>
-              </div>
-            )}
+            <ImageUploader targetType="MAINTENANCE" targetId={selectedDetail.id} files={detailMedia??uploadedFiles} onFileUploaded={()=>queryClient.invalidateQueries({queryKey:['media','MAINTENANCE',selectedDetail.id]})} onFileDeleted={()=>queryClient.invalidateQueries({queryKey:['media','MAINTENANCE',selectedDetail.id]})} maxFiles={4}/>
+            <Link className="text-link inline-flex min-h-11 items-center" to={`/cases/maintenance_request/${selectedDetail.id}`}>Mở hồ sơ để phản hồi kết quả và trao đổi</Link>
+            <MaintenanceTimeline id={selectedDetail.id}/>
 
             {selectedDetail.cancellation_reason && (
               <div className="space-y-1">

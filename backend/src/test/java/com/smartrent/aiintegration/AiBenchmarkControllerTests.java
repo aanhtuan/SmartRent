@@ -1,9 +1,11 @@
 package com.smartrent.aiintegration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
 import com.smartrent.aiintegration.api.AiBenchmarkController;
@@ -46,10 +48,10 @@ class AiBenchmarkControllerTests {
   @Test
   void returnsBenchmarkSummaryWithTargetMetrics() {
     var response = controller.getBenchmarkSummary();
-    assertThat(response.model()).isEqualTo("gemini-3.8-flash");
+    assertThat(response.model()).isEqualTo("gemma-4-26b-a4b-it");
     assertThat(response.piiRedactionEnabled()).isTrue();
     assertThat(response.rateLimitPerMinute()).isEqualTo(5);
-    assertThat(response.accuracyRate()).isEqualTo(1.0);
+    assertThat(response.accuracyRate()).isNull();assertThat(response.safetyScore()).isNull();assertThat(response.benchmarkCases()).allMatch(c->c.status().equals("NOT_RUN"));
     assertThat(response.benchmarkCases()).hasSize(8);
     assertThat(response.benchmarkCases().get(0).expectedCategory()).isEqualTo("ELECTRICITY");
   }
@@ -69,5 +71,25 @@ class AiBenchmarkControllerTests {
     assertThat(res.piiRedacted()).isTrue();
     assertThat(res.sanitizedPrompt()).contains("[REDACTED]");
     assertThat(res.latencyMs()).isGreaterThanOrEqualTo(0);
+  }
+
+  @Test
+  void mapsProviderFailuresToRecoverableErrorsWithoutInternalDetails() {
+    var prompt = "Đèn hành lang không sáng";
+    when(gateway.minimized(prompt)).thenReturn(prompt);
+    when(gateway.classify(userId, prompt))
+        .thenThrow(new com.smartrent.aiintegration.application.AiUnavailable());
+    assertThatThrownBy(() -> controller.evaluate(new AiBenchmarkController.EvaluateRequest(prompt)))
+        .isInstanceOfSatisfying(com.smartrent.shared.api.ApiFailure.class, failure -> {
+          assertThat(failure.status()).isEqualTo(503);
+          assertThat(failure.code()).isEqualTo("AI_UNAVAILABLE");
+        });
+    doThrow(new com.smartrent.aiintegration.application.AiInvalid())
+        .when(gateway).classify(userId, prompt);
+    assertThatThrownBy(() -> controller.evaluate(new AiBenchmarkController.EvaluateRequest(prompt)))
+        .isInstanceOfSatisfying(com.smartrent.shared.api.ApiFailure.class, failure -> {
+          assertThat(failure.status()).isEqualTo(502);
+          assertThat(failure.code()).isEqualTo("AI_INVALID_OUTPUT");
+        });
   }
 }

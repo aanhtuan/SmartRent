@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { cn } from '../../utils/cn';
 import { ChevronDown } from 'lucide-react';
 
@@ -18,14 +18,15 @@ export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElemen
 
 export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
   ({ className, label, error, helperText, options, placeholder, id, ...props }, ref) => {
-    const selectId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
+    const generatedId=useId();
+    const selectId = id || generatedId;
 
     return (
       <div className="w-full space-y-1.5">
         {label && (
           <label
             htmlFor={selectId}
-            className="block text-xs font-semibold uppercase tracking-wider text-ink-secondary"
+            className="block text-sm font-medium text-ink-secondary"
           >
             {label}
             {props.required && <span className="text-status-error ml-1">*</span>}
@@ -36,7 +37,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             id={selectId}
             ref={ref}
             className={cn(
-              'w-full h-11 px-3.5 py-2 pr-10 bg-surface text-ink text-sm border rounded-control transition-all duration-150 appearance-none cursor-pointer',
+              'w-full h-11 px-3.5 py-2 pr-10 bg-surface text-ink text-base sm:text-sm border rounded-control transition-all duration-150 appearance-none cursor-pointer',
               'focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary',
               'disabled:bg-surface-subtle disabled:text-ink-muted disabled:cursor-not-allowed',
               error

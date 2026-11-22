@@ -2,6 +2,9 @@ import { apiClient } from './client';
 import { PageResponse, PaginationParams, TenantProfile, TenantProfileCreateRequest, TenantProfilePatchRequest } from '../types';
 
 export const tenantApi = {
+  provision: (data: {email: string; password: string; full_name: string; phone_number?: string}) => apiClient<TenantProfile>('/api/tenant-profiles/provision', {method: 'POST', body: JSON.stringify(data)}),
+  intakeCode: () => apiClient<{code: string; expires_at: string}>('/api/users/me/intake-code', { method: 'POST' }),
+  receive: (data: {code: string; full_name: string; phone_number?: string}) => apiClient<TenantProfile>('/api/tenant-profiles/intake', {method: 'POST', body: JSON.stringify(data)}),
   list: async (params?: PaginationParams): Promise<PageResponse<TenantProfile>> => {
     return apiClient<PageResponse<TenantProfile>>('/api/tenant-profiles', {
       method: 'GET',

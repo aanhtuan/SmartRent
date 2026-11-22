@@ -11,6 +11,15 @@ import org.springframework.stereotype.Service;
 @Profile("!foundation-test")
 public class AiGateway {
   private final AiProvider provider;
+  private com.smartrent.shared.application.SyntheticRuntimePolicy policy;
+
+  @org.springframework.beans.factory.annotation.Autowired
+  public AiGateway(
+      AiProvider p, Clock c, com.smartrent.shared.application.SyntheticRuntimePolicy policy) {
+    this(p, c);
+    this.policy = policy;
+  }
+
   private final Clock clock;
   private final Map<UUID, List<Instant>> requests = new HashMap<>();
 
@@ -37,6 +46,7 @@ public class AiGateway {
   }
 
   public Classification classify(UUID actor, String description) {
+    if (policy != null) policy.requireProviderAccess();
     limit(actor);
     try {
       var result = provider.classify(minimized(description));
@@ -49,7 +59,22 @@ public class AiGateway {
     }
   }
 
+  public AiProvider.CaseAdvice advice(UUID actor, String question, String context) {
+    if (policy != null) policy.requireProviderAccess();
+    limit(actor);
+    try {
+      var result = provider.advice(minimized(question), context);
+      if (result == null) throw new AiInvalid();
+      return result;
+    } catch (AiInvalid | AiUnavailable e) {
+      throw e;
+    } catch (RuntimeException e) {
+      throw new AiUnavailable();
+    }
+  }
+
   public AiProvider.Answer answer(UUID actor, String question, String context) {
+    if (policy != null) policy.requireProviderAccess();
     limit(actor);
     try {
       var result = provider.answer(minimized(question), context);

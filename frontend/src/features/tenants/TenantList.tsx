@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { tenantApi } from '../../shared/api';
-import { TenantProfile, TenantProfileCreateRequest, TenantProfilePatchRequest } from '../../shared/types';
+import { TenantProfile, TenantProfilePatchRequest } from '../../shared/types';
 import {
   Card,
   Button,
@@ -20,7 +20,8 @@ export const TenantList: React.FC = () => {
   const [editingTenant, setEditingTenant] = useState<TenantProfile | null>(null);
 
   // Form states
-  const [userId, setUserId] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
@@ -38,7 +39,7 @@ export const TenantList: React.FC = () => {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: TenantProfileCreateRequest) => tenantApi.create(data),
+    mutationFn: (data: {email: string; password: string; full_name: string; phone_number?: string}) => tenantApi.provision(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tenants'] });
       setIsCreateOpen(false);
@@ -69,7 +70,8 @@ export const TenantList: React.FC = () => {
   });
 
   const resetForm = () => {
-    setUserId('');
+    setEmail('');
+    setPassword('');
     setFullName('');
     setPhoneNumber('');
     setFormError(null);
@@ -89,12 +91,13 @@ export const TenantList: React.FC = () => {
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userId.trim() || !fullName.trim()) {
-      setFormError('Vui lòng nhập Mã định danh User ID và Họ tên khách thuê.');
+    if (!email.trim() || password.length < 12 || !fullName.trim()) {
+      setFormError('Nhập email, mật khẩu ít nhất 12 ký tự và họ tên.');
       return;
     }
     createMutation.mutate({
-      user_id: userId.trim(),
+      email: email.trim(),
+      password,
       full_name: fullName.trim(),
       phone_number: phoneNumber.trim() || undefined,
     });
@@ -158,7 +161,7 @@ export const TenantList: React.FC = () => {
         <EmptyState
           icon={<Users className="w-7 h-7 text-primary/60" />}
           title="Chưa có khách thuê nào"
-          description="Tạo hồ sơ khách thuê đầu tiên bằng mã định danh tài khoản để bắt đầu ký hợp đồng thuê phòng."
+          description="Chủ trọ tạo hồ sơ và cấp tài khoản, sau đó lập hợp đồng cho phòng phù hợp."
           actionLabel="Tạo hồ sơ khách thuê"
           onAction={handleOpenCreate}
         />
@@ -223,7 +226,7 @@ export const TenantList: React.FC = () => {
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         title="Thêm hồ sơ khách thuê"
-        description="Nhập mã UUID người dùng đã đăng ký và thông tin liên lạc của khách thuê."
+        description="Chủ trọ cấp tài khoản cho người thuê thực tế. Gửi thông tin đăng nhập riêng cho người thuê."
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4">
           {formError && (
@@ -232,13 +235,15 @@ export const TenantList: React.FC = () => {
             </div>
           )}
           <Input
-            label="Mã User ID của tài khoản khách (UUID)"
-            placeholder="Ví dụ: e3b0c442-98fc-1c14-9afbf4c8996fb924"
-            value={userId}
-            onChange={(e) => setUserId(e.target.value)}
+            label="Email đăng nhập"
+            type="email"
+            placeholder="Email của người thuê"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             required
             autoFocus
           />
+          <Input label="Mật khẩu cấp cho người thuê" isPassword value={password} onChange={(e) => setPassword(e.target.value)} minLength={12} required autoComplete="new-password" />
           <Input
             label="Họ và tên khách thuê"
             placeholder="Ví dụ: Nguyễn Văn A"

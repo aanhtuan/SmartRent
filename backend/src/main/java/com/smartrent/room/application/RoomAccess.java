@@ -61,7 +61,7 @@ public class RoomAccess {
   @Transactional(readOnly = true)
   public boolean active(UUID id) {
     var r = internal(id);
-    return !r.status.equals("INACTIVE")
+    return !r.status.equals("INACTIVE") && !r.status.equals("MAINTENANCE")
         && properties.internal(r.propertyId).status.equals("ACTIVE");
   }
 
@@ -72,8 +72,8 @@ public class RoomAccess {
 
   @Transactional(readOnly = true)
   public String status(Room r) {
-    return r.status.equals("INACTIVE")
-        ? "INACTIVE"
+    return r.status.equals("INACTIVE") || r.status.equals("MAINTENANCE")
+        ? r.status
         : guard.occupied(r.id) ? "OCCUPIED" : "AVAILABLE";
   }
 

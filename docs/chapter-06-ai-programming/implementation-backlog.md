@@ -1,5 +1,7 @@
 # Chapter 6 — Dependency-ordered implementation backlog
 
+> **Phạm vi hiện hành — 17/11/2026:** [Hệ thống nội bộ](../internal-baseline.md) theo yêu cầu mới của chủ dự án. Không đăng ký công khai, marketplace hoặc AI trong MVP. Các phần mở rộng trái phạm vi bên dưới được giữ làm lịch sử.
+
 ## Continuous backend checkpoint — 2026-10-25
 
 PO authorized B02–B15 continuous implementation using documented working baselines,
@@ -89,3 +91,7 @@ The user authorized completing the backend incrementally. The [backend implement
 | C6-16 Reproducible demo/documentation | All FR; verification | C6-15; README/runbooks/API docs/evidence/demo | Clean local setup, migrations/seed, login-to-maintenance/payment/Assistant demo reproducible; failure/denied cases documented; commands/version results real; unavailable live provider marked. G5 review; deployment remains separately authorized. |
 
 Every domain row inherits the common DoD, owns an independently reviewable increment and includes the affected contract/migration/docs in scope. Resolve decisions at the listed gate before implementation, not after tests encode an assumption. Do not create an entire module in one unreviewable change; split a row into API/policy/persistence/UI increments if its diff cannot be reviewed safely.
+
+## Approved internal operations increment — 17/11/2026
+
+Apply the [current approved task](../internal-operations-plan.md) to C6-08–16 without renumbering historical requirements. New behavior supersedes earlier unilateral maintenance closure, silent financial correction and manual partial-month formulas. The public registration/catalogue remains excluded. Task state IN_REVIEW; implemented code and reproducible local results are in [operations evidence](../ai-evidence/internal-operations-verification.md); live provider quality is a separate unfinished acceptance gate. Synthetic-only AI permission does not grant egress of retained records.

@@ -45,19 +45,11 @@ describe('LoginPage', () => {
     expect(screen.getByRole('button', { name: /Đăng nhập/i })).toBeInTheDocument();
   });
 
-  it('prefills only the synthetic email and clears passwords when switching accounts', () => {
+  it('shows internal account guidance without registration or demo accounts', () => {
     renderComponent();
-    const landlordDemoBtn = screen.getByRole('button', { name: /Chủ trọ mẫu/i });
-    fireEvent.click(landlordDemoBtn);
-
-    const emailInput = screen.getByLabelText(/Email/i) as HTMLInputElement;
-    expect(emailInput.value).toBe('landlord.one@smartrent.test');
-    const passwordInput = screen.getByLabelText(/^Mật khẩu/i) as HTMLInputElement;
-    expect(passwordInput.value).toBe('');
-    fireEvent.change(passwordInput, { target: { value: 'synthetic-unit-fixture' } });
-    fireEvent.click(screen.getByRole('button', { name: /Khách thuê mẫu/i }));
-    expect(emailInput.value).toBe('tenant.one@smartrent.test');
-    expect(passwordInput.value).toBe('');
+    expect(screen.getByText(/Tài khoản người thuê do chủ trọ cấp/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Đăng ký/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /mẫu/ })).not.toBeInTheDocument();
   });
 
   it('submits credentials and redirects to landlord dashboard on success', async () => {
@@ -72,7 +64,7 @@ describe('LoginPage', () => {
     });
 
     renderComponent();
-    fireEvent.click(screen.getByRole('button', { name: /Chủ trọ mẫu/i }));
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'landlord.one@smartrent.test' } });
     fireEvent.change(screen.getByLabelText(/^Mật khẩu/i), {
       target: { value: 'synthetic-unit-fixture' },
     });

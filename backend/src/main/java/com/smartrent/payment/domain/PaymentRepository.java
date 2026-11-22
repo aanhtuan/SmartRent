@@ -3,6 +3,8 @@ package com.smartrent.payment.domain;
 import java.util.*;
 
 public interface PaymentRepository {
+  default boolean itemisedInvoiceExists(UUID contract,java.time.LocalDate period) { return false; }
+
   Payment find(UUID id, boolean lock);
 
   Payment findByReference(String reference);

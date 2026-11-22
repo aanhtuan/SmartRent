@@ -1,7 +1,10 @@
+import { WorkInbox } from '../coordination/WorkInbox';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { apiClient } from '../../shared/api/client';
+import { PageResponse } from '../../shared/types';
 import { useAuth } from '../../shared/context/AuthContext';
-import { contractApi, paymentApi, maintenanceApi } from '../../shared/api';
+import { contractApi, maintenanceApi } from '../../shared/api';
 import {
   Card,
   CardHeader,
@@ -16,14 +19,12 @@ import {
 import {
   formatVND,
   formatDate,
-  paymentStatusMap,
   maintenanceStatusMap,
   maintenanceCategoryMap,
 } from '../../shared/utils/format';
 import {
   Home,
   CreditCard,
-  Bot,
   PlusCircle,
   ArrowRight,
 } from 'lucide-react';
@@ -43,8 +44,8 @@ export const TenantDashboard: React.FC = () => {
   });
 
   const { data: paymentsData, isLoading: paymentsLoading } = useQuery({
-    queryKey: ['payments', user?.id],
-    queryFn: () => paymentApi.list({ page: 1, page_size: 10 }),
+    queryKey: ['invoices', user?.id],
+    queryFn: () => apiClient<PageResponse<{ id: string; issue_state: string; outstanding: number; overdue: boolean; due_date: string }>>('/api/invoices', { params: { page: 1, page_size: 100 } }),
   });
 
   const { data: maintenanceData, isLoading: maintenanceLoading } = useQuery({
@@ -67,17 +68,18 @@ export const TenantDashboard: React.FC = () => {
   const activeContract = contractsData?.items?.find((c) => c.status === 'ACTIVE');
   const pendingPayments =
     paymentsData?.items?.filter(
-      (p) => p.status === 'PENDING' || p.status === 'OVERDUE'
+      (p) => p.issue_state === 'ISSUED' && Number(p.outstanding) > 0
     ) ?? [];
   const latestPendingBill = pendingPayments[0];
 
   const activeMaintenance =
     maintenanceData?.items?.filter(
-      (m) => m.status === 'PENDING' || m.status === 'PROCESSING'
+      (m) => ['PENDING','PROCESSING','AWAITING_CONFIRMATION'].includes(m.status)
     ) ?? [];
 
   return (
     <div className="space-y-8 animate-in fade-in-50 duration-200">
+      <WorkInbox/>
       {/* Welcome header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -101,15 +103,7 @@ export const TenantDashboard: React.FC = () => {
               Báo sửa chữa
             </Button>
           </Link>
-          <Link to="/assistant">
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<Bot className="w-4 h-4 text-primary" />}
-            >
-              Hỏi Trợ lý AI
-            </Button>
-          </Link>
+
         </div>
       </div>
 
@@ -167,7 +161,7 @@ export const TenantDashboard: React.FC = () => {
         {/* Payment Due Card */}
         <Card
           className={
-            latestPendingBill?.status === 'OVERDUE'
+            latestPendingBill?.overdue
               ? 'border-status-error-border bg-status-error-soft/20'
               : 'border-border'
           }
@@ -176,7 +170,7 @@ export const TenantDashboard: React.FC = () => {
             <div className="flex items-center gap-3">
               <div
                 className={`w-10 h-10 rounded-control flex items-center justify-center ${
-                  latestPendingBill?.status === 'OVERDUE'
+                  latestPendingBill?.overdue
                     ? 'bg-status-error-soft text-status-error'
                     : 'bg-accent-soft text-accent'
                 }`}
@@ -190,15 +184,15 @@ export const TenantDashboard: React.FC = () => {
             </div>
             {latestPendingBill ? (
               <Badge
-                variant={paymentStatusMap[latestPendingBill.status].variant}
+                variant={latestPendingBill.overdue ? 'error' : 'warning'}
                 size="sm"
                 dot
               >
-                {paymentStatusMap[latestPendingBill.status].label}
+                {latestPendingBill.overdue ? 'Quá hạn' : 'Còn phải thanh toán'}
               </Badge>
             ) : (
               <Badge variant="success" size="sm" dot>
-                Đã hoàn thành
+                Không có khoản nợ
               </Badge>
             )}
           </div>
@@ -211,13 +205,13 @@ export const TenantDashboard: React.FC = () => {
                 <div>
                   <span className="text-xs text-ink-muted block">Số tiền cần đóng</span>
                   <span className="text-xl font-bold text-ink">
-                    {formatVND(latestPendingBill.amount)}
+                    {formatVND(latestPendingBill.outstanding)}
                   </span>
                   <p className="text-xs text-ink-secondary mt-0.5">
                     Hạn nộp: {formatDate(latestPendingBill.due_date)}
                   </p>
                 </div>
-                <Link to="/tenant/payments">
+                <Link to="/invoices">
                   <Button variant="outline" size="sm" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
                     Chi tiết
                   </Button>
@@ -225,7 +219,7 @@ export const TenantDashboard: React.FC = () => {
               </div>
             ) : (
               <div className="flex items-center gap-2 text-status-success text-xs font-medium py-1">
-                <span>Bạn không có hóa đơn nào còn nợ. Cảm ơn bạn!</span>
+                <span>Chưa có hóa đơn cần thanh toán.</span>
               </div>
             )}
           </div>
@@ -287,7 +281,7 @@ export const TenantDashboard: React.FC = () => {
             ) : (
               <div className="text-center py-8">
                 <p className="text-sm text-ink-muted mb-3">
-                  Mọi tiện ích trong phòng đang hoạt động bình thường.
+                  Chưa có yêu cầu sửa chữa.
                 </p>
                 <Link to="/tenant/maintenance">
                   <Button variant="outline" size="sm">
@@ -299,47 +293,6 @@ export const TenantDashboard: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* AI Assistant Quick card */}
-        <Card className="bg-gradient-to-br from-surface to-accent-soft/20 border-accent/20">
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-control bg-accent/20 text-accent flex items-center justify-center">
-                <Bot className="w-4 h-4" />
-              </div>
-              <CardTitle>Trợ lý AI SmartRent</CardTitle>
-            </div>
-            <CardDescription>
-              Giải đáp nhanh các câu hỏi về hợp đồng, hạn nộp tiền hoặc tình trạng sửa chữa
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="space-y-2 text-xs">
-              <p className="text-ink-secondary">Bạn có thể hỏi những câu hỏi như:</p>
-              <div className="space-y-1.5">
-                <Link
-                  to="/assistant"
-                  className="block p-2 bg-surface rounded-control border border-border text-ink hover:border-primary/40 transition-colors"
-                >
-                  💬 "Hạn nộp tiền phòng kỳ này của tôi là ngày nào?"
-                </Link>
-                <Link
-                  to="/assistant"
-                  className="block p-2 bg-surface rounded-control border border-border text-ink hover:border-primary/40 transition-colors"
-                >
-                  💬 "Tình trạng yêu cầu sửa điều hòa của tôi hiện tại ra sao?"
-                </Link>
-              </div>
-            </div>
-
-            <div className="pt-2">
-              <Link to="/assistant">
-                <Button variant="primary" size="sm" className="w-full">
-                  Mở Trợ lý AI
-                </Button>
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
       </div>
     </div>
   );

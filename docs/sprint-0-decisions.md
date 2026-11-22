@@ -1,5 +1,7 @@
 # SmartRent — Sprint 0 baseline and decisions
 
+> **Phạm vi hiện hành — 17/11/2026:** [Hệ thống nội bộ](internal-baseline.md) theo yêu cầu mới của chủ dự án. Không đăng ký công khai, marketplace hoặc AI trong MVP. Các phần mở rộng trái phạm vi bên dưới được giữ làm lịch sử.
+
 ## Status and authority
 
 Date: 2026-10-09. Source revision: `35ce3aa1a7a13a03a255ef9a41311f1eaae48d64` plus existing local agent configuration.
@@ -130,3 +132,75 @@ proposed 18 groups. Preserve Phase 0/B01, all 177 candidate paths, immutable V1,
 forward V2–V9 and local PostgreSQL data. Run Java 21 Maven verify on final HEAD.
 This does not authorize new features, push, opening a PR, merge or deployment.
 See the [execution record](ai-evidence/backend-delivery-preparation.md#local-commit-execution--2026-10-25).
+
+
+## Registration policy amendment — PO APPROVED 2026-11-16
+
+The user explicitly requested one separately supplied landlord account and public
+registration for users. This supersedes D08/G1's prohibition on public registration
+for this local implementation: POST /api/auth/register always creates an active
+TENANT. Role is server-owned; a client-supplied role (including TENANT) is rejected
+as an unknown field with HTTP 400. Public registration never creates LANDLORDs.
+Existing roles/passwords remain unchanged; the existing development landlord-one
+account is supplied privately to the user. No new admin role or role-change API.
+Registration does not assign a landlord, tenant profile or tenancy; existing D03
+authorization remains in force. No authorization for push, merge or deployment.
+
+Verification for this amendment (2026-11-16, base 1bb81bf, local branch
+`codex/fix-main-startup`): Java 21 Maven `verify` selecting
+`AuthSelfServiceTests,BackendJourneyTests#publicRegistrationCreatesOnlyTenantsAndRejectsClientRoles`
+passed 6 tests, including real PostgreSQL Testcontainers HTTP registration,
+client role rejection, tenant-only persistence/token/me, duplicate email, tenant
+management denial and preserved landlord login. Frontend build passed, Vitest
+49/49 passed, focused Playwright registration journey 1/1 passed (mocked API);
+ESLint passed with one existing MeterReadingModal warning. Updated local runtime
+health UP, forged LANDLORD registration via Vite HTTP 400, supplied landlord
+login verified. No retained-DB test account created; credentials are in ignored
+local storage only. Full-suite failures recorded during main synchronization
+remain outside this registration fix; no full-suite pass is claimed.
+
+## Local rental-operations execution amendment — 2026-11-17
+
+The user authorized implementing the previously discussed rental-management cycle
+and importing the collected room data into the local running application. Scope:
+owner-managed demonstration properties/rooms, tenant-issued single-use intake
+codes as consent before one-manager assignment/profile creation, explicit rent
+and deposit agreement values, monthly-billing/maintenance/checkout operations,
+and operational visibility. Public signup remains TENANT-only; separately supplied
+landlord credentials and existing accounts are preserved. This extends D03's
+trusted onboarding with a tenant-controlled capability; it does not allow claiming
+a user by UUID/email, ownership transfer, arbitrary role changes or shared tenancy.
+Third-party room data and synthetic contracts/payments are labelled DEMO, not
+assertions of real ownership or financial events. No production deployment, Git
+publication, live AI or banking integration is authorized. See
+[business operations and execution evidence](business-operations.md).
+
+### RP2-20261117: user-approved platform revision
+
+The user's current 13-section rental-platform specification extends the earlier internal-management-only scope with a public catalogue and prospective enquiries. Their explicit implementation approval confirms: new contracts need both confirmations, sufficient deposit and handover before activation; landlords choose exact receipt allocations; partial first/last months use agreed manually entered values and reasons. This supersedes the earlier immediate-ACTIVE and full-payment-only assumptions for the new workflow; it does not approve unrelated working-baseline policies. See [API extension](../design/api/rental-platform-api.md), [implementation plan](rental-platform-plan.md) and [runtime evidence/remaining scope](business-operations.md). Legacy contracts/invoices remain distinguishable and are not retroactively assigned fabricated facts.
+
+## Internal reset — user authorized 2026-11-17
+
+Yêu cầu trực tiếp mới và `internal-requirements.md` thay thế chính sách đăng ký
+ngày 16/11 và phần public rental của RP2 ngày 17/11. Chủ trọ cấp tài khoản TENANT;
+không tự đăng ký/intake code, marketplace hoặc AI trong MVP. D03 được dùng cho
+quan hệ chủ trọ cấp tài khoản trong phạm vi nội bộ này; không suy rộng thành việc
+phê duyệt toàn bộ các quyết định sản phẩm cũ. Giữ stack và isolation hiện hữu.
+Xem `internal-baseline.md` cho phạm vi, dữ liệu, giới hạn và thứ tự ổn định.
+
+## Internal operations revision — user approved 2026-11-17
+
+[Approved operations plan](internal-operations-plan.md) supersedes the AI exclusion for a separate synthetic-only runtime, unilateral maintenance completion, and manually agreed partial-month rent. New maintenance closure needs tenant acceptance; calendar-day rent includes both endpoints. Contextual discussion, appointments, bilateral checkout and successor-contract deposit transfer are approved in this task. Public registration/marketplace remain excluded. G4 model: Gemini `gemma-4-26b-a4b-it`, REST v1beta; human approval of writes and inter-party messages, no confidence threshold. Actual provider quality and quota remain verification outcomes, not assumed approvals.
+
+### Model quota decision — 17/11/2026
+
+Direct owner instruction permits replacing3.8 with a useful high-free-quota model. Select Gemma4 26B A4B IT (`gemma-4-26b-a4b-it`) hosted by the same Gemini API; observed14,400RPD/30RPM/16kinputTPM,thinking MINIMAL. No automatic fallback, paid service or real-data egress. This supersedes the earlier3.8 pin in G4; quality/stability gate remains open after5 completed fixtures then provider503. See [model decision](internal-operations-plan.md) and [actual evidence](ai-evidence/internal-operations-verification.md).
+
+
+## Quyết định mới: bật AI trên dữ liệu thật — 17/11/2026
+
+Chủ dự án yêu cầu trực tiếp: “bật”, “t cần thật và đọc được db”. Quyết định này thay giới hạn chỉ dùng dữ liệu giả lập của bản trước: cho phép runtime dữ liệu thật gọi model `gemma-4-26b-a4b-it` qua Gemini API với `SMARTRENT_GEMINI_ENABLED=true` và `SMARTRENT_AI_REAL_DATA_APPROVED=true`. `SMARTRENT_DATA_MODE=real` được giữ nguyên. Mặc định hai cờ vẫn tắt cho môi trường chưa cấu hình.
+
+Backend đọc database qua các use case hiện có, kiểm tra quyền trên đúng hồ sơ trước khi tạo ngữ cảnh. AI không nhận quyền SQL, mật khẩu database, token hoặc API key. Chỉ chuyển thông tin hồ sơ cần thiết; hóa đơn loại chứng từ, tham chiếu giao dịch và định danh cá nhân khỏi ngữ cảnh provider; mô tả/điều khoản/tin nhắn được giảm thông tin liên hệ. AI chỉ xem trước và đề xuất, mọi gửi tin và thay đổi nghiệp vụ do người dùng duyệt. Giữ timeout10s, không tự retry/đổi model/bật billing. Môi trường synthetic vẫn phải dùng database `_synthetic` riêng.
+
+Các mô tả “synthetic-only” bên dưới ghi lại phạm vi trước quyết định này. Chất lượng/độ sẵn sàng provider cần bằng chứng gọi thật riêng; bật cấu hình không phải nghiệm thu chất lượng.

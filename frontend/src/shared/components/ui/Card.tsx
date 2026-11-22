@@ -9,8 +9,8 @@ export const Card: React.FC<CardProps> = ({ className, hoverable = false, childr
   return (
     <div
       className={cn(
-        'bg-surface border border-border rounded-card p-6 shadow-soft transition-all duration-200',
-        hoverable && 'hover:shadow-card hover:border-primary/30 hover:-translate-y-0.5',
+        'bg-surface border border-border rounded-card p-6 transition-colors duration-150',
+        hoverable && 'hover:border-primary/40',
         className
       )}
       {...props}
@@ -53,7 +53,7 @@ export const CardDescription: React.FC<React.HTMLAttributes<HTMLParagraphElement
   ...props
 }) => {
   return (
-    <p className={cn('text-xs text-ink-secondary', className)} {...props}>
+    <p className={cn('text-sm text-ink-secondary', className)} {...props}>
       {children}
     </p>
   );

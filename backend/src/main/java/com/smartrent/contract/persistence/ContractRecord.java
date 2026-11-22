@@ -8,6 +8,15 @@ import java.util.UUID;
 @Entity
 @Table(name = "contracts")
 class ContractRecord extends StoredRecord {
+  public Instant landlordHandoverAt;
+  public Instant tenantHandoverAt;
+  public Instant activationAt;
+  public boolean legacyActivation;
+  public Integer paymentDay;
+  public String terms;
+  public Long monthlyRent;
+  public Long depositAmount;
+
   @Column(name = "tenant_profile_id")
   public UUID tenantProfileId;
 

@@ -27,7 +27,6 @@ export interface MeResponse {
 export interface RegisterRequest {
   email: string;
   password: string;
-  role?: AccountRole;
   full_name?: string;
   phone_number?: string;
 }

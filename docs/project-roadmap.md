@@ -1,5 +1,7 @@
 # SmartRent — AI-assisted end-to-end development roadmap
 
+> **Phạm vi hiện hành — 17/11/2026:** [Hệ thống nội bộ](internal-baseline.md) theo yêu cầu mới của chủ dự án. Không đăng ký công khai, marketplace hoặc AI trong MVP. Các phần mở rộng trái phạm vi bên dưới được giữ làm lịch sử.
+
 ## Continuous backend checkpoint — 2026-10-25
 
 PO authorized B02–B15 continuous implementation using documented working baselines,
@@ -84,3 +86,7 @@ Do not add features. Review [completion evidence](ai-evidence/backend-completion
 verify documentation/security/migrations and the [backup procedure](../backend/README.md#back-up-a-retained-database-before-applying-pending-migrations).
 Commit, push, merge and deployment require their separate authorization. Preserve the
 retained volume and applied V1; frontend and live AI evaluation remain deferred.
+
+## Current authorized operations increment — 17/11/2026
+
+The user-approved [internal operations plan](internal-operations-plan.md) replaces the older backend-only next step and AI exclusion for synthetic data only. Implementation includes V26–V29, contextual coordination, maintenance confirmation, inclusive rent, bilateral renewal/checkout, immutable invoice corrections/refunds and grounded AI preview. See [API](../design/api/internal-operations-api.md) and [verification evidence](ai-evidence/internal-operations-verification.md). State remains IN_REVIEW until all acceptance evidence, including live Gemini quality, is available; no merge/deployment is implied.

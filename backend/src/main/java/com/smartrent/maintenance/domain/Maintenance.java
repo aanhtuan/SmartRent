@@ -6,6 +6,9 @@ import java.util.UUID;
 
 /** Internal domain data, never a JPA entity or an HTTP request. */
 public class Maintenance {
+  public String actionNote;
+  public long workflowRevision;
+  public String completionNote;
   public UUID id;
   public UUID tenantProfileId;
   public UUID roomId;

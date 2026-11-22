@@ -5,6 +5,14 @@ import java.util.UUID;
 
 /** Internal domain data, never a JPA entity or an HTTP request. */
 public class Contract {
+  public Instant landlordHandoverAt;
+  public Instant tenantHandoverAt;
+  public Instant activationAt;
+  public boolean legacyActivation;
+  public Integer paymentDay;
+  public String terms;
+  public Long monthlyRent;
+  public Long depositAmount;
   public UUID id;
   public UUID tenantProfileId;
   public UUID roomId;

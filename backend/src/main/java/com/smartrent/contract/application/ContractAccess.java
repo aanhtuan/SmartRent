@@ -41,6 +41,11 @@ public class ContractAccess {
   }
 
   @Transactional(readOnly = true)
+  public UUID owner(UUID id) {
+    return rooms.owner(internal(id).roomId);
+  }
+
+  @Transactional(readOnly = true)
   public Contract internal(UUID id) {
     var c = repo.find(id, false);
     if (c == null) throw ApiFailure.missing();

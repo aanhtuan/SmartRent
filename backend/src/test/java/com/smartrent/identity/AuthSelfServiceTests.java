@@ -37,49 +37,10 @@ class AuthSelfServiceTests {
   }
 
   @Test
-  void registersNewTenantSuccessfully() {
-    TypedQuery<UserRecord> query = mock(TypedQuery.class);
-    when(em.createQuery(any(String.class), eq(UserRecord.class))).thenReturn(query);
-    when(query.setParameter(eq("email"), any())).thenReturn(query);
-    when(query.getResultList()).thenReturn(Collections.emptyList());
-
-    when(passwordEncoder.encode("secret123")).thenReturn("$2a$10$hashed");
-    when(loginService.login("newtenant@example.com", "secret123", "127.0.0.1"))
-        .thenReturn(
-            new LoginService.Result(
-                "jwt-token",
-                "Bearer",
-                new LoginService.User(UUID.randomUUID(), "newtenant@example.com", AccountRole.TENANT)));
-
-    var result =
-        service.register(
-            "newtenant@example.com",
-            "secret123",
-            "TENANT",
-            "Nguyen Van A",
-            "0901234567",
-            "127.0.0.1");
-
-    assertThat(result).isNotNull();
-    assertThat(result.accessToken()).isEqualTo("jwt-token");
-    verify(em).persist(any(UserRecord.class));
-  }
-
-  @Test
-  void duplicateEmailRegistrationThrowsConflict() {
-    TypedQuery<UserRecord> query = mock(TypedQuery.class);
-    when(em.createQuery(any(String.class), eq(UserRecord.class))).thenReturn(query);
-    when(query.setParameter(eq("email"), any())).thenReturn(query);
-    var existingAccount =
-        new Account(UUID.randomUUID(), "dup@example.com", "hash", AccountRole.TENANT, true);
-    when(query.getResultList()).thenReturn(List.of(new UserRecord(existingAccount)));
-
-    assertThatThrownBy(
-            () ->
-                service.register(
-                    "dup@example.com", "password123", "TENANT", "A", "090", "127.0.0.1"))
-        .isInstanceOf(ApiFailure.class)
-        .hasFieldOrPropertyWithValue("status", 409);
+  void publicRegistrationIsDisabledWithoutDatabaseOrPasswordSideEffects() {
+    assertThatThrownBy(() -> service.register("tenant@example.com", "secret123", "Tenant", null, "127.0.0.1"))
+        .isInstanceOf(ApiFailure.class).hasFieldOrPropertyWithValue("status", 403);
+    verifyNoInteractions(em, passwordEncoder, loginService);
   }
 
   @Test

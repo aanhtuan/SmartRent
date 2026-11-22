@@ -3,30 +3,29 @@
 @tailwind utilities;
 
 @layer base {
-  * {
-    @apply border-border;
+  * { @apply border-border; }
+  body { @apply bg-background text-ink antialiased font-sans; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, input, select, textarea, summary { -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid #26766D; outline-offset: 3px; }
+  input, textarea { caret-color: #26766D; }
+  ::selection { background: #DDEFE9; color: #164F48; }
+  table { font-variant-numeric: tabular-nums; }
+  summary { cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   }
-  body {
-    @apply bg-background text-ink antialiased font-sans;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  }
 }
-
-/* Custom subtle scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #D1DDD6;
-  border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #9DAAA5;
+@layer components {
+  .page-heading { @apply text-2xl font-semibold tracking-tight text-ink; }
+  .page-description { @apply mt-2 text-sm text-ink-secondary leading-relaxed max-w-2xl; }
+  .field-label { @apply block text-sm font-medium text-ink mb-2; }
+  .field-control { @apply w-full min-h-11 border border-border rounded-control bg-surface px-3 py-2 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-surface-subtle disabled:text-ink-secondary; }
+  .data-table { @apply w-full text-left text-sm; }
+  .data-table th { @apply px-4 py-3 bg-surface-subtle text-ink-secondary font-medium whitespace-nowrap border-b border-border; }
+  .data-table td { @apply px-4 py-4 border-b border-border align-middle; }
+  .data-table tbody tr:last-child td { @apply border-b-0; }
+  .data-table tbody tr:hover { @apply bg-surface-subtle/50; }
+  .data-table .numeric { @apply text-right tabular-nums whitespace-nowrap; }
+  .text-link { @apply text-primary font-medium underline-offset-4 hover:underline; }
 }

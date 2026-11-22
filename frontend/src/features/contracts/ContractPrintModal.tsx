@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { contractApi } from '../../shared/api';
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
+import { contractApi, tenantApi, roomApi } from '../../shared/api';
 import { Contract } from '../../shared/types';
 import { formatDate } from '../../shared/utils/format';
 import { Dialog, Button, SignatureModal } from '../../shared/components/ui';
@@ -25,7 +25,7 @@ export const ContractPrintModal: React.FC<ContractPrintModalProps> = ({
   const signMutation = useMutation({
     mutationFn: (sigData: string) => contractApi.sign(contract.id, sigData),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['contracts'] });
+      queryClient.invalidateQueries({ queryKey: ['contracts'] });queryClient.invalidateQueries({queryKey:['case-source']});queryClient.invalidateQueries({queryKey:['tenant-contracts']});
       setIsSignModalOpen(false);
     },
   });
@@ -34,6 +34,8 @@ export const ContractPrintModal: React.FC<ContractPrintModalProps> = ({
     window.print();
   };
 
+  const {data: holder}=useQuery({queryKey:['tenant',contract.tenant_profile_id],queryFn:()=>tenantApi.get(contract.tenant_profile_id),enabled:isOpen});
+  const {data: room}=useQuery({queryKey:['room',contract.room_id],queryFn:()=>roomApi.get(contract.room_id),enabled:isOpen,retry:false});
   const userHasSigned = isLandlord
     ? !!contract.landlord_signature
     : !!contract.tenant_signature;
@@ -50,7 +52,7 @@ export const ContractPrintModal: React.FC<ContractPrintModalProps> = ({
           {/* Action toolbar (hidden on actual print) */}
           <div className="flex items-center justify-between pb-3 border-b border-border print:hidden">
             <span className="text-xs text-ink-secondary">
-              Xem trước văn bản hợp đồng pháp lý đầy đủ & chữ ký điện tử hai bên.
+              Xem trước thông tin, điều khoản đã lưu và xác nhận của hai bên.
             </span>
             <div className="flex items-center gap-2">
               {!userHasSigned && (
@@ -103,20 +105,25 @@ export const ContractPrintModal: React.FC<ContractPrintModalProps> = ({
               <div className="space-y-1 pl-2 border-l-2 border-primary/40">
                 <p className="font-bold uppercase">BÊN CHO THUÊ (BÊN A):</p>
                 <p>Đại diện quản lý nhà trọ SmartRent</p>
-                <p>Quyền hạn: Đại diện chủ nhà hợp pháp</p>
+                <p>Thông tin quản lý cần được các bên kiểm tra trước khi ký</p>
               </div>
 
               <div className="space-y-1 pl-2 border-l-2 border-primary/40">
                 <p className="font-bold uppercase">BÊN THUÊ (BÊN B):</p>
-                <p>Khách thuê phòng trọ (Mã hồ sơ: {contract.tenant_profile_id.substring(0, 8)})</p>
+                <p>{holder?.full_name || 'Khách thuê phòng trọ'} (Mã hồ sơ: {contract.tenant_profile_id.substring(0, 8)})</p>
               </div>
             </div>
 
+            <section className="text-sm space-y-1">
+              <h4 className="font-bold">THỎA THUẬN TIỀN THUÊ VÀ TIỀN CỌC</h4>
+              <p>Tiền thuê mỗi tháng: {contract.monthly_rent != null ? `${contract.monthly_rent.toLocaleString('vi-VN')} VNĐ` : 'Chưa ghi nhận'}</p>
+              <p>Tiền cọc thỏa thuận: {contract.deposit_amount != null ? `${contract.deposit_amount.toLocaleString('vi-VN')} VNĐ` : 'Chưa ghi nhận'}. Việc thu/hoàn cọc được theo dõi riêng.</p>
+            </section>
             {/* Terms */}
             <div className="space-y-3 text-xs sm:text-sm pt-2">
               <h4 className="font-bold uppercase">ĐIỀU 1: ĐỐI TƯỢNG VÀ THỜI HẠN THUÊ</h4>
               <ul className="list-disc list-inside space-y-1 pl-2 text-ink-secondary">
-                <li>Phòng thuê: Mã định danh phòng #{contract.room_id.substring(0, 8)}</li>
+                <li>Phòng thuê: {room?.room_code || `Mã phòng ${contract.room_id.substring(0, 8)}`}</li>
                 <li>
                   Thời hạn thuê: Từ ngày <strong>{formatDate(contract.start_date)}</strong> đến ngày{' '}
                   <strong>{formatDate(contract.end_date)}</strong>.
@@ -124,13 +131,9 @@ export const ContractPrintModal: React.FC<ContractPrintModalProps> = ({
                 <li>Trạng thái hiệu lực hiện tại: <strong>{contract.status}</strong></li>
               </ul>
 
-              <h4 className="font-bold uppercase pt-2">ĐIỀU 2: TRÁCH NHIỆM HAI BÊN</h4>
-              <p className="text-ink-secondary">
-                1. Bên B có trách nhiệm thanh toán tiền thuê phòng, điện, nước và các dịch vụ tiện ích đúng hạn ghi trên hóa đơn hàng tháng.
-              </p>
-              <p className="text-ink-secondary">
-                2. Hai bên cam kết tuân thủ quy chế phòng cháy chữa cháy, an ninh trật tự và quy định kiểm kê tài sản phòng ban đầu.
-              </p>
+              <h4 className="font-bold uppercase pt-2">ĐIỀU KHOẢN ĐÃ THỎA THUẬN</h4>
+              <p>Ngày thanh toán định kỳ: {contract.payment_day!=null?`Ngày ${contract.payment_day} hàng tháng`:'Chưa ghi nhận'}</p>
+              <p className="text-ink-secondary whitespace-pre-wrap break-words">{contract.terms||'Chưa ghi nhận điều khoản bổ sung.'}</p>
             </div>
 
             {/* Signatures Block */}

@@ -19,6 +19,8 @@ class GeminiAdapterContractTests {
   private String requestBody;
   private String key;
   private long delayMillis;
+  private final java.util.concurrent.atomic.AtomicInteger requests =
+      new java.util.concurrent.atomic.AtomicInteger();
 
   @BeforeEach
   void start() throws Exception {
@@ -28,6 +30,7 @@ class GeminiAdapterContractTests {
     server.createContext(
         "/models/",
         exchange -> {
+          requests.incrementAndGet();
           if (delayMillis > 0) {
             try {
               Thread.sleep(delayMillis);
@@ -79,6 +82,8 @@ class GeminiAdapterContractTests {
     assertThat(sent.has("tools")).isFalse();
     assertThat(sent.path("generationConfig").path("responseMimeType").asText())
         .isEqualTo("application/json");
+    assertThat(sent.path("generationConfig").path("thinkingConfig").path("thinkingLevel").asText())
+        .isEqualTo("MINIMAL");
     assertThat(key).isEqualTo("synthetic-test-key");
   }
 
@@ -98,10 +103,18 @@ class GeminiAdapterContractTests {
   }
 
   @Test
-  void unavailableAndOversizeBodiesFailSafely() {
+  void quotaStartsCooldownWithoutRetrying() {
     status = 429;
     output = "unavailable";
     assertThatThrownBy(() -> adapter.classify("description")).isInstanceOf(AiUnavailable.class);
+    assertThat(requests.get()).isEqualTo(1);
+    assertThatThrownBy(() -> adapter.classify("same or another description"))
+        .isInstanceOf(AiUnavailable.class);
+    assertThat(requests.get()).isEqualTo(1);
+  }
+
+  @Test
+  void oversizeBodiesFailSafely() {
     status = 200;
     output = "x".repeat(70000);
     assertThatThrownBy(() -> adapter.classify("description")).isInstanceOf(AiUnavailable.class);
@@ -131,5 +144,15 @@ class GeminiAdapterContractTests {
     assertThatThrownBy(() -> adapter.classify("synthetic description"))
         .isInstanceOf(AiUnavailable.class);
     assertThat(java.time.Duration.ofNanos(System.nanoTime() - started).toSeconds()).isLessThan(13);
+  }
+
+  @Test
+  void validatesGroundedAdviceAndRejectsUnstructuredFinancialClaims() throws Exception {
+    frame(
+        "{\"intent\":\"REVIEW_INVOICE\",\"message_ids\":[],\"contract_quotes\":[],\"requires_more_information\":false}");
+    assertThat(adapter.advice("Giải thích hóa đơn", "{}").intent()).isEqualTo("REVIEW_INVOICE");
+    frame(
+        "{\"intent\":\"CONFIRM_PAYMENT\",\"message_ids\":[],\"contract_quotes\":[],\"requires_more_information\":false}");
+    assertThatThrownBy(() -> adapter.advice("Xác nhận tiền", "{}")).isInstanceOf(AiInvalid.class);
   }
 }

@@ -17,10 +17,11 @@ public class TenantService {
   private final TenantAccess access;
   private final IdentityQueries identities;
 
-  public TenantService(TenantRepository r, TenantAccess a, IdentityQueries i) {
+  public TenantService(TenantRepository r, TenantAccess a, IdentityQueries i, TenantIntake intake) {
     repo = r;
     access = a;
     identities = i;
+    this.intake = intake;
   }
 
   @Transactional(readOnly = true)
@@ -42,6 +43,16 @@ public class TenantService {
     Inputs.phone(phone);
     t.phoneNumber = phone;
     return repo.save(t);
+  }
+
+  private final TenantIntake intake;
+
+  @Transactional
+  public Tenant receive(Actor actor, String code, String name, String phone) {
+    actor.requireLandlord();
+    Inputs.text(name, 200); Inputs.phone(phone);
+    var user = intake.accept(actor, code);
+    return create(actor, user, name, phone);
   }
 
   @Transactional

@@ -25,7 +25,7 @@ class MediaStorageTests {
   void setUp() throws IOException {
     repo = mock(MediaRepository.class);
     tempDir = Files.createTempDirectory("smartrent-media-test");
-    service = new MediaStorageService(repo, tempDir.toString());
+    service = new MediaStorageService(repo, mock(com.smartrent.media.application.MediaAccess.class), tempDir.toString());
   }
 
   @AfterEach

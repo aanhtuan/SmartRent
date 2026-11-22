@@ -1,8 +1,11 @@
 import { test, expect } from './fixtures';
 
 test.describe('SmartRent Authentication and Navigation Journey', () => {
-  test('redirects root to /login and renders branded login page', async ({ page }) => {
+  test('public home opens catalogue and login remains available', async ({ page }) => {
+    await page.route('**/api/public/rooms**',route=>route.fulfill({json:{items:[]}}));
     await page.goto('/');
+    await expect(page).toHaveURL(/.*\/tim-phong/);
+    await page.getByRole('link',{name:'Đăng nhập',exact:true}).click();
     await expect(page).toHaveURL(/.*\/login/);
 
     // Verify brand heading and inputs
@@ -17,6 +20,10 @@ test.describe('SmartRent Authentication and Navigation Journey', () => {
   });
 
   test('selects a demo email and submits an explicitly supplied test password', async ({ page }) => {
+    await page.route('**/api/analytics/**', async route => {
+      const occupancy=new URL(route.request().url()).pathname.endsWith('/occupancy');
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(occupancy ? {total_rooms:1,occupied_rooms:1,available_rooms:0,occupancy_rate:100} : {year:2026,total_revenue:0,total_pending:0,total_overdue:0,monthly_breakdown:[]})});
+    });
     // Mock the backend login endpoint for deterministic browser E2E
     await page.route('**/api/auth/login', async (route) => {
       await route.fulfill({

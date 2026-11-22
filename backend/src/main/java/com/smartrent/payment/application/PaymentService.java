@@ -13,6 +13,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,7 @@ public class PaymentService {
     this(r, c, t, null, null, clock, e);
   }
 
+  @Autowired
   public PaymentService(
       PaymentRepository r,
       ContractAccess c,
@@ -84,7 +86,7 @@ public class PaymentService {
   }
 
   private void amount(BigDecimal amount) {
-    if (amount.compareTo(BigDecimal.ZERO) < 0
+    if (amount == null || amount.compareTo(new BigDecimal("9999999999")) > 0 || amount.compareTo(BigDecimal.ZERO) < 0
         || amount.remainder(BigDecimal.ONE).compareTo(BigDecimal.ZERO) != 0)
       throw ApiFailure.invalid();
   }
@@ -93,6 +95,8 @@ public class PaymentService {
   public Payment create(Actor a, UUID contract, LocalDate period, LocalDate due, BigDecimal amount) {
     a.requireLandlord();
     var c = contracts.lockOwned(contract, a);
+    if(period==null || due==null) throw ApiFailure.invalid();
+    if(repo.itemisedInvoiceExists(contract,period)) throw ApiFailure.conflict();
     dates(period, due);
     amount(amount);
     if (period.isAfter(c.endDate)

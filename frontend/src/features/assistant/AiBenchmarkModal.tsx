@@ -68,7 +68,7 @@ export const AiBenchmarkModal: React.FC<AiBenchmarkModalProps> = ({ isOpen, onCl
                 Mô hình
               </span>
               <p className="text-sm font-bold text-ink mt-1 truncate">
-                {benchmarkData?.model || 'gemini-3.8-flash'}
+                {benchmarkData?.model || 'gemma-4-26b-a4b-it'}
               </p>
               <span className="text-[10px] text-accent font-semibold">Google Gemini REST</span>
             </div>
@@ -96,10 +96,10 @@ export const AiBenchmarkModal: React.FC<AiBenchmarkModalProps> = ({ isOpen, onCl
             <div className="p-3 bg-surface border border-border rounded-container">
               <span className="text-xs text-ink-secondary flex items-center gap-1.5 font-medium">
                 <ShieldCheck className="w-3.5 h-3.5 text-status-success" />
-                Độ chính xác chuẩn
+                Kết quả Gemini trực tiếp
               </span>
-              <p className="text-sm font-bold text-status-success mt-1">100%</p>
-              <span className="text-[10px] text-ink-secondary">Kháng Injection & Schema</span>
+              <p className="text-sm font-bold text-status-success mt-1">Chưa đo</p>
+              <span className="text-[10px] text-ink-secondary">Kiểm thử giả không chứng minh chất lượng model</span>
             </div>
           </div>
         )}
@@ -108,7 +108,7 @@ export const AiBenchmarkModal: React.FC<AiBenchmarkModalProps> = ({ isOpen, onCl
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-bold text-ink flex items-center gap-2">
-              <span>Bộ kiểm thử ngôn ngữ tiếng Việt đời sống (8 Ca điển hình)</span>
+              <span>Các tình huống minh họa, chưa chạy đánh giá trực tiếp</span>
             </h4>
             <span className="text-xs text-ink-secondary">Chuẩn hóa theo Chapter 6 AI Boundary</span>
           </div>

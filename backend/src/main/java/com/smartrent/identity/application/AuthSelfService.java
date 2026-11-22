@@ -35,33 +35,8 @@ public class AuthSelfService {
   public record ForgotPasswordResult(String message, String resetToken) {}
 
   public LoginService.Result register(
-      String email, String password, String roleStr, String fullName, String phoneNumber, String ip) {
-    if (email == null || email.isBlank() || password == null || password.length() < 6) {
-      throw ApiFailure.invalid();
-    }
-    String normalizedEmail = email.strip().toLowerCase(Locale.ROOT);
-
-    var existing =
-        em.createQuery("SELECT u FROM UserRecord u WHERE u.email = :email", UserRecord.class)
-            .setParameter("email", normalizedEmail)
-            .getResultList();
-    if (!existing.isEmpty()) {
-      throw ApiFailure.conflict();
-    }
-
-    String chosenRole = (roleStr != null && roleStr.equalsIgnoreCase("LANDLORD")) ? "LANDLORD" : "TENANT";
-    AccountRole role = AccountRole.valueOf(chosenRole);
-    String hashed = passwordEncoder.encode(password);
-
-    var account = new Account(UUID.randomUUID(), normalizedEmail, hashed, role, true);
-    var user = new UserRecord(account);
-    user.fullName = fullName != null ? fullName.trim() : null;
-    user.phoneNumber = phoneNumber != null ? phoneNumber.trim() : null;
-
-    em.persist(user);
-    em.flush();
-
-    return loginService.login(normalizedEmail, password, ip != null ? ip : "127.0.0.1");
+      String email, String password, String fullName, String phoneNumber, String ip) {
+    throw new ApiFailure(403, "FORBIDDEN", "Public registration is disabled. Contact the landlord.");
   }
 
   public ForgotPasswordResult forgotPassword(String email) {

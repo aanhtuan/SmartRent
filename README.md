@@ -1,10 +1,12 @@
 # SmartRent
 
+> **Phạm vi hiện hành — 17/11/2026:** [Vận hành nội bộ và AI](docs/internal-operations-plan.md). Không đăng ký công khai hoặc marketplace. Chủ dự án đã cho phép Gemini đọc ngữ cảnh dữ liệu thật qua backend theo quyền từng hồ sơ; bật bằng hai cờ provider và real-data approval. [API hiện hành](design/api/internal-operations-api.md) · [Kiểm chứng](docs/ai-evidence/internal-operations-verification.md) · [Cách chạy](docs/internal-operations-runbook.md).
+
 **AI-integrated rental property management for landlords, property managers, and tenants.**
 
 SmartRent brings rental records, maintenance workflows, and tenant communication into one system. Its approved design combines a modular Spring Boot backend, a React frontend, PostgreSQL, and Gemini assistance behind a backend-controlled AI boundary.
 
-> **Development status:** C6-01/C6-03 are merged through PR #9/#10. The local backend-first working tree now implements B01–B15 (33 business REST routes) with PostgreSQL migrations V1–V9. Final local stabilization results and remaining release gates are in [backend completion evidence](docs/ai-evidence/backend-completion.md). These changes are committed locally on `feature/backend-completion`; hosted CI at this revision, live Gemini evaluation, frontend and deployment remain pending.
+> **Local implementation status:** Backend V29 and the internal two-role workflow are implemented on `codex/internal-baseline`. Build/unit/integration/browser results and remaining live-Gemini acceptance are recorded in the linked operations evidence. Earlier status tables below describe historical increments; they do not establish current release readiness. No push, merge or deployment is included.
 
 [Roadmap](docs/project-roadmap.md) · [Backend guide](backend/README.md) · [Implementation backlog](docs/chapter-06-ai-programming/implementation-backlog.md) · [API contracts](design/api/README.md)
 
@@ -80,7 +82,7 @@ Versions are shown only where pinned or resolved in the current increment. Plann
 | Backend | Java 21, Spring Boot **3.5.16**, Spring MVC | Implemented backend; [Maven configuration](backend/pom.xml) |
 | Security | Spring Security **6.5.11**, JWT | RS256 JWT, 30-minute TTL, Argon2id and backend authorization |
 | Persistence | PostgreSQL, Spring Data JPA, Hibernate, Flyway | PostgreSQL 17.11, Hibernate 6.6.53.Final, JDBC 42.7.14, Flyway 11.7.2; nine forward migrations |
-| Application AI | Gemini API through a backend AI Adapter | v1beta generateContent / pinned working-baseline model gemini-3.8-flash; live disabled |
+| Application AI | Gemini API through a backend AI Adapter | v1beta generateContent / pinned working-baseline model gemma-4-26b-a4b-it; live disabled |
 | Backend testing | JUnit Jupiter **5.12.2**, Mockito **5.17.0**, Testcontainers | JUnit/Mockito supplied by Boot; Testcontainers 1.21.4 PostgreSQL tests implemented |
 | Frontend/E2E testing | Vitest, Playwright | Planned |
 | Build | Maven **3.9.16**, Maven Wrapper **3.3.4** | Pinned wrapper; global Maven not required |

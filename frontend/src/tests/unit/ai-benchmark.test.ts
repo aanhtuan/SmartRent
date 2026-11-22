@@ -9,7 +9,7 @@ describe('AI Benchmark and Live Evaluation API', () => {
 
   it('fetches benchmark summary report with Vietnamese test cases', async () => {
     const mockBenchmarkResponse = {
-      model: 'gemini-3.8-flash',
+      model: 'gemma-4-26b-a4b-it',
       provider: 'Google Generative AI (Gemini REST v1beta)',
       pii_redaction_enabled: true,
       rate_limit_per_minute: 5,
@@ -31,7 +31,7 @@ describe('AI Benchmark and Live Evaluation API', () => {
     const res = await assistantApi.getBenchmark();
 
     expect(spy).toHaveBeenCalledWith('/api/ai/benchmark', { method: 'GET' });
-    expect(res.model).toBe('gemini-3.8-flash');
+    expect(res.model).toBe('gemma-4-26b-a4b-it');
     expect(res.pii_redaction_enabled).toBe(true);
     expect(res.benchmark_cases).toHaveLength(1);
     expect(res.benchmark_cases[0].expected_category).toBe('ELECTRICITY');

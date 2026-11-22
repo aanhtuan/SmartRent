@@ -61,13 +61,18 @@ export const propertyStatusMap: Record<PropertyStatus, { label: string; variant:
   INACTIVE: { label: 'Ngừng hoạt động', variant: 'inactive' },
 };
 
-export const roomStatusMap: Record<RoomStatus, { label: string; variant: 'success' | 'info' | 'inactive' }> = {
+export const roomStatusMap: Record<RoomStatus, { label: string; variant: 'success' | 'info' | 'inactive' | 'warning' }> = {
   AVAILABLE: { label: 'Còn trống', variant: 'success' },
+  MAINTENANCE: { label: 'Bảo trì', variant: 'warning' },
   OCCUPIED: { label: 'Đang cho thuê', variant: 'info' },
   INACTIVE: { label: 'Tạm khóa', variant: 'inactive' },
 };
 
 export const contractStatusMap: Record<ContractStatus, { label: string; variant: 'success' | 'warning' | 'inactive' }> = {
+  DRAFT: { label: 'Bản nháp', variant: 'inactive' },
+  PENDING_CONFIRMATION: { label: 'Chờ hai bên xác nhận', variant: 'warning' },
+  CONFIRMED: { label: 'Đã xác nhận · Chờ bàn giao', variant: 'warning' },
+  CANCELLED: { label: 'Đã hủy', variant: 'inactive' },
   ACTIVE: { label: 'Đang hiệu lực', variant: 'success' },
   TERMINATED: { label: 'Đã chấm dứt', variant: 'inactive' },
   EXPIRED: { label: 'Đã hết hạn', variant: 'warning' },
@@ -85,6 +90,7 @@ export const maintenanceStatusMap: Record<
 > = {
   PENDING: { label: 'Chờ tiếp nhận', variant: 'warning' },
   PROCESSING: { label: 'Đang xử lý', variant: 'info' },
+  AWAITING_CONFIRMATION: { label: 'Chờ người thuê xác nhận', variant: 'warning' },
   COMPLETED: { label: 'Đã hoàn thành', variant: 'success' },
   CANCELLED: { label: 'Đã hủy', variant: 'inactive' },
 };
@@ -96,6 +102,8 @@ export const maintenanceCategoryMap: Record<MaintenanceCategory, string> = {
   AIR_CONDITIONER: 'Điều hòa / Máy lạnh',
   FURNITURE: 'Nội thất & Gia dụng',
   CLEANING: 'Vệ sinh & Môi trường',
+  NOISE: 'Tiếng ồn',
+  SECURITY: 'An ninh',
   OTHER: 'Khác',
 };
 

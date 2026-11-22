@@ -17,7 +17,8 @@ export const AppLayout: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-dvh overflow-hidden bg-background">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] bg-surface p-3 rounded-control">Đến nội dung chính</a>
       {/* Sidebar navigation */}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
@@ -26,7 +27,7 @@ export const AppLayout: React.FC = () => {
         <Header onMenuToggle={() => setSidebarOpen(true)} />
 
         {/* Scrollable content area */}
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
           <div className="max-w-7xl mx-auto">
             <Outlet />
           </div>

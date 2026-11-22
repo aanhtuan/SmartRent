@@ -28,7 +28,8 @@ public class ApiSecurityConfiguration {
       HttpSecurity http,
       IdentityQueries users,
       ObjectMapper json,
-      @Value("${SMARTRENT_CORS_ORIGINS:}") String origins)
+      @Value("${SMARTRENT_CORS_ORIGINS:}") String origins,
+      com.smartrent.shared.application.SyntheticRuntimePolicy runtimePolicy)
       throws Exception {
     var cors = new CorsConfiguration();
     var allowed =
@@ -66,15 +67,16 @@ public class ApiSecurityConfiguration {
         .logout(c -> c.disable());
     http.authorizeHttpRequests(
         c ->
-            c.requestMatchers(org.springframework.http.HttpMethod.GET, "/actuator/health")
+            c.requestMatchers(
+                    "/api/auth/register", "/api/auth/forgot-password", "/api/auth/reset-password",
+                    "/api/public/**", "/api/rental-enquiries/**", "/api/rooms/*/listing",
+                    "/api/users/me/intake-code", "/api/tenant-profiles/intake", "/api/ai-assistant/**")
+                .denyAll()
+                .requestMatchers("/api/maintenance-requests/preview","/api/maintenance-requests/*/classify","/api/cases/*/*/ai-preview")
+                .access((authentication,context)->new org.springframework.security.authorization.AuthorizationDecision(runtimePolicy.enabled()&&authentication.get().getPrincipal() instanceof Actor))
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/actuator/health")
                 .permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/login")
-                .permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/register")
-                .permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/forgot-password")
-                .permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/reset-password")
                 .permitAll()
                 .requestMatchers("/api/**")
                 .authenticated()

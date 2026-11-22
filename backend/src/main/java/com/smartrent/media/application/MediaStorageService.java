@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Profile("!foundation-test")
 public class MediaStorageService {
   private final MediaRepository repo;
+  private final MediaAccess access;
   private final Path storageDir;
 
   private static final Set<String> ALLOWED_MIME_TYPES =
@@ -30,8 +31,10 @@ public class MediaStorageService {
 
   public MediaStorageService(
       MediaRepository repo,
+      MediaAccess access,
       @Value("${SMARTRENT_UPLOAD_DIR:uploads}") String uploadPath) {
     this.repo = repo;
+    this.access = access;
     this.storageDir = Paths.get(uploadPath).toAbsolutePath().normalize();
     try {
       Files.createDirectories(this.storageDir);
@@ -48,7 +51,7 @@ public class MediaStorageService {
       String originalFilename,
       String contentType,
       byte[] bytes) {
-    if (targetType == null || !Set.of("MAINTENANCE", "ROOM", "PROPERTY").contains(targetType)) {
+    if (targetType == null || !Set.of("MAINTENANCE", "ROOM", "PROPERTY", "CONTRACT", "INVOICE").contains(targetType)) {
       throw ApiFailure.invalid();
     }
     if (bytes == null || bytes.length == 0 || bytes.length > MAX_FILE_SIZE) {
@@ -58,16 +61,18 @@ public class MediaStorageService {
       throw new ApiFailure(400, "INVALID_FILE_TYPE", "Only images, videos and PDFs are allowed.");
     }
 
-    String ext = "";
-    if (originalFilename != null && originalFilename.contains(".")) {
-      ext = originalFilename.substring(originalFilename.lastIndexOf("."));
-    }
+    access.target(actor,targetType,targetId,true);
+    String ext=switch(contentType.toLowerCase(java.util.Locale.ROOT)) {
+      case "image/jpeg" -> ".jpg";case "image/png" -> ".png";case "image/webp" -> ".webp";
+      case "image/gif" -> ".gif";case "video/mp4" -> ".mp4";default -> ".pdf";
+    };
 
     String storedName = UUID.randomUUID() + ext;
-    Path targetFile = storageDir.resolve(storedName);
+    Path targetFile = storageDir.resolve(storedName).normalize();
+    if(!targetFile.startsWith(storageDir))throw ApiFailure.invalid();
 
     try {
-      Files.write(targetFile, bytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+      Files.write(targetFile, bytes, StandardOpenOption.CREATE_NEW);
     } catch (IOException e) {
       throw new RuntimeException("Failed to store file on disk", e);
     }
@@ -81,35 +86,44 @@ public class MediaStorageService {
     mf.mimeType = contentType;
     mf.fileSize = bytes.length;
 
-    return repo.save(mf);
+    if(org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive())
+      org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(new org.springframework.transaction.support.TransactionSynchronization(){
+        @Override public void afterCompletion(int status){if(status!=STATUS_COMMITTED)try{Files.deleteIfExists(targetFile);}catch(IOException ignored){}}
+      });
+    try{return repo.save(mf);}catch(RuntimeException failure){try{Files.deleteIfExists(targetFile);}catch(IOException ignored){}throw failure;}
   }
 
   @Transactional(readOnly = true)
-  public MediaFile getMetadata(UUID id) {
+  public MediaFile getMetadata(UUID id, Actor actor) {
     var mf = repo.find(id);
     if (mf == null) throw ApiFailure.missing();
+    access.target(actor,mf.targetType,mf.targetId,false);
     return mf;
   }
 
   @Transactional(readOnly = true)
-  public byte[] getFileContent(UUID id) {
-    var mf = getMetadata(id);
+  public byte[] getFileContent(UUID id, Actor actor) {
+    var mf = getMetadata(id,actor);
     try {
-      return Files.readAllBytes(Paths.get(mf.filePath));
+      var path=Paths.get(mf.filePath).toAbsolutePath().normalize();
+      if(!path.startsWith(storageDir))throw ApiFailure.missing();
+      return Files.readAllBytes(path);
     } catch (IOException e) {
       throw ApiFailure.missing();
     }
   }
 
   @Transactional(readOnly = true)
-  public List<MediaFile> listByTarget(String targetType, UUID targetId) {
+  public List<MediaFile> listByTarget(String targetType, UUID targetId, Actor actor) {
     if (targetType == null || targetId == null) throw ApiFailure.invalid();
+    access.target(actor,targetType,targetId,false);
     return repo.findByTarget(targetType, targetId);
   }
 
   @Transactional
   public void delete(UUID id, Actor actor) {
-    var mf = getMetadata(id);
+    var mf = getMetadata(id,actor);
+    access.target(actor,mf.targetType,mf.targetId,true);
     if (!mf.uploaderUserId.equals(actor.id()) && !actor.landlord()) {
       throw new ApiFailure(403, "FORBIDDEN", "Access denied.");
     }

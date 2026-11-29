@@ -46,8 +46,8 @@ class JpaRoomAdapter implements RoomRepository {
     q.setParameter("actor", actor);
     q.setParameter("landlord", landlord);
     q.setParameter("filter", filter);
-    return ((List<RoomRecord>) q.setFirstResult(offset).setMaxResults(limit).getResultList())
-        .stream().map(this::model).toList();
+    List<?> result = q.setFirstResult(offset).setMaxResults(limit).getResultList();
+    return result.stream().map(RoomRecord.class::cast).map(this::model).toList();
   }
 
   private Room model(RoomRecord e) {

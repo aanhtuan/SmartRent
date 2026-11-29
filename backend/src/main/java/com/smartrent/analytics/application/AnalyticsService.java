@@ -97,15 +97,19 @@ public class AnalyticsService {
 
         monthTxCount.put(m, monthTxCount.get(m) + 1);
 
-        if ("PAID".equals(st)) {
-          monthRev.put(m, monthRev.get(m).add(amt));
-          totalRev = totalRev.add(amt);
-        } else if ("OVERDUE".equals(st)) {
-          monthOver.put(m, monthOver.get(m).add(amt));
-          totalOver = totalOver.add(amt);
-        } else {
-          monthPend.put(m, monthPend.get(m).add(amt));
-          totalPend = totalPend.add(amt);
+        switch (st) {
+          case "PAID" -> {
+            monthRev.put(m, monthRev.get(m).add(amt));
+            totalRev = totalRev.add(amt);
+          }
+          case "OVERDUE" -> {
+            monthOver.put(m, monthOver.get(m).add(amt));
+            totalOver = totalOver.add(amt);
+          }
+          case null, default -> {
+            monthPend.put(m, monthPend.get(m).add(amt));
+            totalPend = totalPend.add(amt);
+          }
         }
       }
     }

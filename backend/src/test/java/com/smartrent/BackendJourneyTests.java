@@ -40,8 +40,10 @@ class BackendJourneyTests {
       new PostgreSQLContainer<>(
               DockerImageName.parse(
                       "postgres:17.11-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826")
-                  .asCompatibleSubstituteFor("postgres"))
-          .withDatabaseName("smartrent_provisioning_test")
+                  .asCompatibleSubstituteFor("postgres"));
+
+  static {
+    POSTGRES.withDatabaseName("smartrent_provisioning_test")
           .withUsername("smartrent_admin")
           .withPassword(UUID.randomUUID().toString())
           .withEnv("DB_MIGRATION_PASSWORD", MIGRATION_PASSWORD)
@@ -50,6 +52,7 @@ class BackendJourneyTests {
               MountableFile.forHostPath(
                   Path.of("..", "infra", "postgres", "01-roles.sh").toAbsolutePath()),
               "/docker-entrypoint-initdb.d/01-roles.sh");
+  }
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -670,10 +673,10 @@ class BackendJourneyTests {
     success(HttpMethod.PATCH, end, Map.of("status", "TERMINATED"), f.owner(), 422);
     success(HttpMethod.POST, "/api/deposits/" + deposit + "/resolve", Map.of(
         "refund_amount", 500, "deduction_amount", 0, "deduction_reason", "Synthetic full refund"), f.owner(), 422);
-    var checkout=command(f.owner(),contract,"/checkout",Map.of("revision",0,"checkout_date",today.toString(),"refund_amount",500,"deduction_amount",0,"note","Bàn giao đầy đủ"),200);
+    command(f.owner(),contract,"/checkout",Map.of("revision",0,"checkout_date",today.toString(),"refund_amount",500,"deduction_amount",0,"note","Bàn giao đầy đủ"),200);
     command(f.tenant(),contract,"/checkout/respond",Map.of("revision",0,"accept",false,"response","Cần kiểm tra lại"),200);
     command(f.owner(),contract,"/checkout/complete",Map.of("revision",0,"money_reference","Synthetic refund"),422);
-    checkout=command(f.owner(),contract,"/checkout",Map.of("revision",0,"checkout_date",today.toString(),"refund_amount",500,"deduction_amount",0,"note","Đã kiểm tra lại"),200);
+    command(f.owner(),contract,"/checkout",Map.of("revision",0,"checkout_date",today.toString(),"refund_amount",500,"deduction_amount",0,"note","Đã kiểm tra lại"),200);
     command(f.tenant(),contract,"/checkout/respond",Map.of("revision",1,"accept",true,"response","Đồng ý"),200);
     zeroReading(f.owner(),f.room(),contract,today);
     long expected=com.smartrent.payment.application.RentProration.quote(1000,period,period,today).amount();
@@ -697,6 +700,71 @@ class BackendJourneyTests {
   private java.sql.Connection app() throws Exception {
     return java.sql.DriverManager.getConnection(
         POSTGRES.getJdbcUrl(), "smartrent_app", APP_PASSWORD);
+  }
+
+  @Autowired com.smartrent.payment.application.InvoiceService utilityInvoiceService;
+  @Autowired com.smartrent.notification.application.UtilityAlertNotifications utilityNotifications;
+
+  @Test
+  void utilityInsightsUseIssuedOwnHistoryAndAtomicDeduplicatedWarnings() throws Exception {
+    var f=fixture();var first=java.time.LocalDate.now().withDayOfMonth(1).minusMonths(6);
+    String property=success(HttpMethod.GET,"/api/rooms/"+f.room(),null,f.owner(),200).path("property_id").asText();
+    success(HttpMethod.PUT,"/api/properties/"+property+"/tariffs",Map.of("electricity_rate",3000,"water_rate",10000,"internet_fee",0,"garbage_fee",0,"other_fees",0),f.owner(),200);
+    String contract=success(HttpMethod.POST,"/api/contracts",Map.of("room_id",f.room(),"tenant_profile_id",f.profile(),"start_date",first.toString(),"end_date",first.plusYears(1).minusDays(1).toString(),"monthly_rent",1000),f.owner(),201).path("id").asText();
+    String route="/api/contracts/"+contract+"/utility-insights";
+    assertThat(http.getForEntity(route,String.class).getStatusCode().value()).isEqualTo(401);
+    success(HttpMethod.GET,route,null,f.owner(),403);
+    success(HttpMethod.GET,route,null,login(DevelopmentAccount.TENANT_ONE),404);
+    success(HttpMethod.POST,route+"/ai-preview",Map.of("billing_period",first.toString()),login(DevelopmentAccount.TENANT_ONE),404);
+    success(HttpMethod.GET,route+"?months=13",null,f.tenant(),400);
+    java.math.BigDecimal electricity=java.math.BigDecimal.ZERO,water=java.math.BigDecimal.ZERO;
+    JsonNode latest=null;
+    for(int index=0;index<5;index++) {
+      var period=first.plusMonths(index);long days=period.lengthOfMonth();
+      var nextElectricity=electricity.add(java.math.BigDecimal.valueOf(index==0?0:days*(index==4?15:10)));
+      var nextWater=water.add(java.math.BigDecimal.valueOf(index==0?0:days));
+      success(HttpMethod.POST,"/api/meter-readings",Map.of("room_id",f.room(),"contract_id",contract,"billing_period",period.toString(),"recorded_date",period.plusMonths(1).minusDays(1).toString(),"old_electricity_kwh",electricity,"new_electricity_kwh",nextElectricity,"old_water_m3",water,"new_water_m3",nextWater),f.owner(),201);
+      latest=success(HttpMethod.POST,"/api/invoices/from-meter-reading",Map.of("contract_id",contract,"billing_period",period.toString(),"due_date",period.plusMonths(1).minusDays(1).toString()),f.owner(),201);
+      if(index<4)success(HttpMethod.POST,"/api/invoices/"+latest.path("id").asText()+"/issue",Map.of("revision",0),f.owner(),200);
+      electricity=nextElectricity;water=nextWater;
+    }
+    final String invoice=latest.path("id").asText();
+    assertThat(success(HttpMethod.GET,route,null,f.tenant(),200).path("months").size()).isEqualTo(4);
+    var ownerId=UUID.fromString(success(HttpMethod.GET,"/api/users/me",null,f.owner(),200).path("id").asText());
+    var actor=new com.smartrent.identity.application.Actor(ownerId,com.smartrent.identity.domain.AccountRole.LANDLORD);
+    var tx=new org.springframework.transaction.support.TransactionTemplate(transactions);
+    tx.executeWithoutResult(status->{utilityInvoiceService.issue(actor,UUID.fromString(invoice),0L);status.setRollbackOnly();});
+    assertThat(success(HttpMethod.GET,"/api/invoices/"+invoice,null,f.owner(),200).path("issue_state").asText()).isEqualTo("DRAFT");
+    assertThat(utilityNoticeCount(invoice)).isZero();
+    success(HttpMethod.POST,"/api/invoices/"+invoice+"/issue",Map.of("revision",0),f.owner(),200);
+    success(HttpMethod.POST,"/api/invoices/"+invoice+"/issue",Map.of("revision",0),f.owner(),409);
+    var data=success(HttpMethod.GET,route+"?months=1",null,f.tenant(),200);var current=data.path("months").get(0);
+    assertThat(current.path("electricity").path("status").asText()).isEqualTo("HIGH_USAGE");
+    assertThat(current.path("electricity").path("change_percent").asDouble()).isEqualTo(50);
+    assertThat(current.path("water").path("status").asText()).isEqualTo("NORMAL");
+    assertThat(utilityNoticeCount(invoice)).isEqualTo(1);
+    var user=UUID.fromString(success(HttpMethod.GET,"/api/users/me",null,f.tenant(),200).path("id").asText());
+    tx.executeWithoutResult(status->{utilityNotifications.once(user,UUID.fromString(invoice));utilityNotifications.once(user,UUID.fromString(invoice));});
+    assertThat(utilityNoticeCount(invoice)).isEqualTo(1);
+    // Ledger corrections affect money, never fabricate new meter consumption.
+    String electricItem="";for(var x:latest.path("items"))if(x.path("category").asText().equals("ELECTRICITY"))electricItem=x.path("id").asText();
+    success(HttpMethod.POST,"/api/invoices/"+invoice+"/adjustments",Map.of("item_id",electricItem,"submission_key",UUID.randomUUID(),"delta",-1,"reason","Correction fixture","revision",1),f.owner(),200);
+    var corrected=success(HttpMethod.GET,route,null,f.tenant(),200).path("months").get(0);
+    assertThat(corrected.path("adjusted").asBoolean()).isTrue();
+    assertThat(corrected.path("electricity").path("quantity")).isEqualTo(current.path("electricity").path("quantity"));
+    assertThat(corrected.path("electricity").path("amount").asLong()).isEqualTo(current.path("electricity").path("amount").asLong()-1);
+    try(var connection=app();var statement=connection.prepareStatement("UPDATE invoices SET issue_state='VOID' WHERE contract_id=? AND billing_period=?")) {
+      statement.setObject(1,UUID.fromString(contract));statement.setDate(2,java.sql.Date.valueOf(first.plusMonths(2)));statement.executeUpdate();
+    }
+    assertThat(success(HttpMethod.GET,route,null,f.tenant(),200).path("months").get(0).path("electricity").path("status").asText()).isEqualTo("INSUFFICIENT_HISTORY");
+    try(var connection=app();var statement=connection.prepareStatement("UPDATE invoices SET issue_state='VOID' WHERE id=?")) {statement.setObject(1,UUID.fromString(invoice));statement.executeUpdate();}
+    assertThat(success(HttpMethod.GET,route,null,f.tenant(),200).path("months").toString()).doesNotContain(invoice);
+    success(HttpMethod.POST,route+"/ai-preview",Map.of("billing_period",first.plusMonths(4).toString()),f.tenant(),404);
+  }
+  private long utilityNoticeCount(String invoice)throws Exception {
+    try(var connection=app();var statement=connection.prepareStatement("SELECT count(*) FROM notifications WHERE invoice_id=? AND type='UTILITY_USAGE_ALERT'")) {
+      statement.setObject(1,UUID.fromString(invoice));try(var rows=statement.executeQuery()){rows.next();return rows.getLong(1);}
+    }
   }
 
   private record Fixture(String owner, String tenant, String room, String profile) {}

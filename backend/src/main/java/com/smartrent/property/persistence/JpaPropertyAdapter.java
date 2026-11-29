@@ -43,8 +43,8 @@ class JpaPropertyAdapter implements PropertyRepository {
             PropertyRecord.class);
     q.setParameter("actor", actor);
     q.setParameter("landlord", landlord);
-    return ((List<PropertyRecord>) q.setFirstResult(offset).setMaxResults(limit).getResultList())
-        .stream().map(this::model).toList();
+    List<?> result = q.setFirstResult(offset).setMaxResults(limit).getResultList();
+    return result.stream().map(PropertyRecord.class::cast).map(this::model).toList();
   }
 
   private Property model(PropertyRecord e) {

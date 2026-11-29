@@ -73,8 +73,8 @@ class JpaPaymentAdapter implements PaymentRepository {
     q.setParameter("landlord", landlord);
     q.setParameter("filter", filter);
     q.setParameter("status", status);
-    return ((List<PaymentRecord>) q.setFirstResult(offset).setMaxResults(limit).getResultList())
-        .stream().map(this::model).toList();
+    List<?> result = q.setFirstResult(offset).setMaxResults(limit).getResultList();
+    return result.stream().map(PaymentRecord.class::cast).map(this::model).toList();
   }
 
   public LandlordBankAccount findBankAccountByLandlord(UUID landlordUserId) {

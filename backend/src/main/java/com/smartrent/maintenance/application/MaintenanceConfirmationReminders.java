@@ -30,7 +30,7 @@ public class MaintenanceConfirmationReminders implements ReminderSource {
 
   @Transactional(readOnly = true)
   public List<Candidate> candidates(LocalDate day, UUID after, int limit) {
-    List<Object[]> rows =
+    List<?> rows =
         em.createNativeQuery(
                 "SELECT m.id,m.room_id,m.tenant_profile_id,COALESCE((SELECT max(h.created_at) FROM"
                     + " maintenance_status_history h WHERE h.request_id=m.id AND"
@@ -45,6 +45,7 @@ public class MaintenanceConfirmationReminders implements ReminderSource {
             .setParameter("limit", Math.min(100, Math.max(1, limit)))
             .getResultList();
     return rows.stream()
+        .map(Object[].class::cast)
         .map(
             x -> {
               Instant at =

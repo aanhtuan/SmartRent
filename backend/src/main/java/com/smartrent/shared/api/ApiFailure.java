@@ -1,6 +1,8 @@
 package com.smartrent.shared.api;
 
 public class ApiFailure extends RuntimeException {
+  private static final long serialVersionUID = 1L;
+
   private final int status;
   private final String code;
 

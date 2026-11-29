@@ -15,14 +15,12 @@ class NotificationSseTests {
   private NotificationStreamService streamService;
   private NotificationRepository repo;
   private NotificationWriter writer;
-  private NotificationService notificationService;
 
   @BeforeEach
   void setUp() {
     streamService = new NotificationStreamService();
     repo = mock(NotificationRepository.class);
     writer = mock(NotificationWriter.class);
-    notificationService = new NotificationService(repo, writer, streamService);
   }
 
   @Test
@@ -40,7 +38,7 @@ class NotificationSseTests {
   @Test
   void broadcastReachesRegisteredUser() {
     UUID userId = UUID.randomUUID();
-    SseEmitter emitter = streamService.createEmitter(userId);
+    streamService.createEmitter(userId);
 
     // Broadcast notice
     streamService.broadcast(userId, "sample payload");

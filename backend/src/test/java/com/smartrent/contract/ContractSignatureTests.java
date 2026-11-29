@@ -21,7 +21,6 @@ import org.springframework.context.ApplicationEventPublisher;
 class ContractSignatureTests {
   private ContractRepository repo;
   private ContractAccess access;
-  private ContractQueries queries;
   private RoomAccess rooms;
   private TenantAccess tenants;
   private ContractBillingGuard billing;
@@ -45,7 +44,6 @@ class ContractSignatureTests {
   void setUp() {
     repo = mock(ContractRepository.class);
     access = mock(ContractAccess.class);
-    queries = mock(ContractQueries.class);
     rooms = mock(RoomAccess.class);
     tenants = mock(TenantAccess.class);
     billing = mock(ContractBillingGuard.class);
@@ -53,7 +51,7 @@ class ContractSignatureTests {
     events = mock(ApplicationEventPublisher.class);
 
     service =
-        new ContractService(repo, access, queries, rooms, tenants, billing, clock, events, java.util.List.of());
+        new ContractService(repo, access, rooms, tenants, billing, clock, events, java.util.List.of());
 
     sampleContract = new Contract();
     sampleContract.id = contractId;

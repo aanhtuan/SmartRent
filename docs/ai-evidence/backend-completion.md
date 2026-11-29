@@ -241,3 +241,43 @@ Earlier statements about unchanged HEAD/no commits describe the implementation
 checkpoint, not this later delivery action. No push, PR, merge or deployment was
 authorized or performed. Final HEAD verification is reported after the documentation
 commit; no earlier test run is presented as that run.
+
+## Java Problems cleanup — 2026-11-29
+
+User request: “truy cập và xử lý các problem”, following a screenshot of the
+editor's Java warnings. Base: `main` at `0974ef4`; working branch:
+`codex/fix-java-problems`. The checkout was clean before this task.
+
+The changes replace unchecked collection casts with checked element casts at
+existing query/context boundaries, remove unused imports and constructor
+dependencies, replace Jackson's deprecated `JsonNode.fields()` with
+`properties()`, and apply the suggested analytics switch while preserving its
+null/default behavior. Exception classes declare `serialVersionUID`. Test fixtures
+use typed Mockito annotations and assign containers before configuring them;
+JUnit/Testcontainers still owns their lifecycle. No new warning suppressions,
+dependency changes, SQL changes or migration edits were introduced.
+
+Fresh verification on the final Java sources:
+
+- PASS: the installed Eclipse batch compiler 3.46.200 from the VS Code Java
+  extension compiled all 233 main and 35 test sources with `--release 21`,
+  `-proc:none`, the resolved test classpath and its default warning checks:
+  zero errors and zero warnings. Output was isolated under `/tmp/`.
+- PASS: from `backend/`, with the existing JDK 21 and Maven cache/settings,
+  `./mvnw --settings ../.local/ide/maven-settings.xml --offline --batch-mode
+  --no-transfer-progress clean verify` freshly compiled 233 main and 35 test
+  sources with javac. Result: 179 tests discovered, 178 passed, one opt-in
+  `GeminiLiveAvailabilityTests` test skipped, zero failures/errors; BUILD SUCCESS.
+  Database checks used temporary PostgreSQL Testcontainers, including the 26
+  HTTP journey tests and ownership/authorization checks.
+- PASS: `git diff --check` and self-review of the actual diff. Existing ownership
+  predicates, API responses and business transitions are preserved.
+
+CS2028 provenance: Codex inspected the screenshot, source and compiler diagnostics,
+made focused patches, then ran the checks above. An initial Maven verify also
+passed; clean verify was used for the final result because the IDE compiles saved
+files automatically. Human review authorized the cleanup; post-change human
+acceptance and independent review are not claimed. No commit, push, merge,
+deployment, retained-data migration or live Gemini call occurred. The editor's
+live Problems panel was not independently read after editing; the zero-warning
+result above is the fresh compiler scan, not a screenshot of the panel.

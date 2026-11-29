@@ -65,8 +65,8 @@ class JpaContractAdapter implements ContractRepository {
     q.setParameter("landlord", landlord);
     q.setParameter("filter", filter);
     q.setParameter("status", status);
-    return ((List<ContractRecord>) q.setFirstResult(offset).setMaxResults(limit).getResultList())
-        .stream().map(this::model).toList();
+    List<?> result = q.setFirstResult(offset).setMaxResults(limit).getResultList();
+    return result.stream().map(ContractRecord.class::cast).map(this::model).toList();
   }
 
   private Contract model(ContractRecord e) {

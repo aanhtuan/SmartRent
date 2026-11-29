@@ -1,6 +1,6 @@
-import { Link } from 'react-router-dom';
+import { useLocation, Link } from 'react-router-dom';
 import { MaintenanceTimeline } from './MaintenanceTimeline';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {apiClient} from '../../shared/api/client';
 import { maintenanceApi, contractApi, mediaApi } from '../../shared/api';
@@ -39,6 +39,8 @@ import {
 } from 'lucide-react';
 
 export const TenantMaintenance: React.FC = () => {
+  const location=useLocation();
+  const draftApplied=useRef(false);
   const [page, setPage] = useState(1);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedDetail, setSelectedDetail] = useState<Maintenance | null>(null);
@@ -58,10 +60,20 @@ export const TenantMaintenance: React.FC = () => {
 
   // Query tenant's active contracts to determine their room
   const { data: contractsData } = useQuery({
-    queryKey: ['contracts', 'for-maintenance'],
-    queryFn: () => contractApi.list({ status: 'ACTIVE', page: 1, page_size: 10 }),
-    enabled: isCreateOpen,
+    queryKey: ['contracts', 'for-maintenance', location.state?.utilityDraft?.roomId],
+    queryFn: () => contractApi.list({ status: 'ACTIVE', room_id: location.state?.utilityDraft?.roomId, page: 1, page_size: 100 }),
+    enabled: isCreateOpen||!!location.state?.utilityDraft,
   });
+
+  useEffect(()=>{
+    const draft=location.state?.utilityDraft;
+    if(draftApplied.current || !draft || !contractsData?.items.some(c=>c.room_id===draft.roomId))return;
+    draftApplied.current=true;
+    setSelectedRoomId(draft.roomId);
+    setDescription(typeof draft.description==='string'?draft.description.slice(0,4000):'');
+    setCategory(['PLUMBING','ELECTRICITY'].includes(draft.category)?draft.category:'OTHER');
+    setIsCreateOpen(true);
+  },[contractsData,location.state]);
 
   React.useEffect(() => {
     if (contractsData?.items && contractsData.items.length > 0 && !selectedRoomId) {

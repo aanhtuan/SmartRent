@@ -462,6 +462,7 @@ public class InvoiceService {
         "id",
         id);
     notice((UUID) i.get("contract_id"), id);
+    events.publishEvent(new com.smartrent.shared.application.InvoiceIssued(a, (UUID)i.get("contract_id"), id, ((java.sql.Date)i.get("billing_period")).toLocalDate()));
     return view(id, a);
   }
 
@@ -526,9 +527,12 @@ public class InvoiceService {
     if (!"ISSUED".equals(i.get("issue_state"))) throw ApiFailure.state();
     financialOpen(i);
     var details = view(id, a);
-    List<Map<String, Object>> items = (List<Map<String, Object>>) details.get("items");
+    var items = (List<?>) details.get("items");
     Map<UUID, Long> debt = new HashMap<>();
-    for (var x : items) debt.put((UUID) x.get("id"), n(x.get("outstanding")));
+    for (var item : items) {
+      var x = (Map<?, ?>) item;
+      debt.put((UUID) x.get("id"), n(x.get("outstanding")));
+    }
     Set<UUID> seen = new HashSet<>();
     long sum = 0;
     for (var x : b.allocations()) {

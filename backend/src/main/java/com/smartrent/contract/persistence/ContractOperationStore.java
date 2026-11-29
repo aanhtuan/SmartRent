@@ -14,8 +14,9 @@ public class ContractOperationStore {
   public List<Map<String, Object>> rows(String sql, Object... args) {
     var q = em.createNativeQuery(sql, jakarta.persistence.Tuple.class);
     for (int i = 0; i < args.length; i += 2) q.setParameter((String) args[i], args[i + 1]);
-    List<Tuple> result = q.getResultList();
+    List<?> result = q.getResultList();
     return result.stream()
+        .map(Tuple.class::cast)
         .map(
             t -> {
               Map<String, Object> row = new LinkedHashMap<>();

@@ -73,6 +73,17 @@ public class AiGateway {
     }
   }
 
+  public AiProvider.UtilityAdvice utilityAdvice(UUID actor,String context,java.util.Set<String> periods,String selectedPeriod) {
+    if(policy!=null) policy.requireProviderAccess();
+    limit(actor);
+    try {
+      var result=provider.utilityAdvice(context);
+      if(result==null || !periods.containsAll(result.evidencePeriods()) || !result.evidencePeriods().contains(selectedPeriod)) throw new AiInvalid();
+      return result;
+    } catch(AiInvalid | AiUnavailable e) { throw e; }
+    catch(RuntimeException e) { throw new AiUnavailable(); }
+  }
+
   public AiProvider.Answer answer(UUID actor, String question, String context) {
     if (policy != null) policy.requireProviderAccess();
     limit(actor);

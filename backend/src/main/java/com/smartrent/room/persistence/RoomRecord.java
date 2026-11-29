@@ -2,7 +2,6 @@ package com.smartrent.room.persistence;
 
 import com.smartrent.shared.persistence.StoredRecord;
 import jakarta.persistence.*;
-import java.time.*;
 import java.util.UUID;
 
 @Entity

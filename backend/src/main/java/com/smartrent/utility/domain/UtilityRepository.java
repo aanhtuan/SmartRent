@@ -15,6 +15,8 @@ public interface UtilityRepository {
 
   List<MeterReading> findReadingsByContract(UUID contractId);
 
+  List<MeterReading> findReadingsBetween(UUID contractId, LocalDate from, LocalDate through);
+
   MeterReading findLatestReadingByRoom(UUID roomId);
 
   MeterReading saveReading(MeterReading reading);

@@ -19,7 +19,6 @@ public class ContractService {
   private final java.util.List<ContractSettlementGuard> settlement;
   private final ContractRepository repo;
   private final ContractAccess access;
-  private final ContractQueries queries;
   private final RoomAccess rooms;
   private final TenantAccess tenants;
   private final ContractBillingGuard billing;
@@ -29,7 +28,6 @@ public class ContractService {
   public ContractService(
       ContractRepository r,
       ContractAccess a,
-      ContractQueries q,
       RoomAccess rooms,
       TenantAccess t,
       ContractBillingGuard b,
@@ -38,7 +36,6 @@ public class ContractService {
     this.settlement=settlement;
     repo = r;
     access = a;
-    queries = q;
     this.rooms = rooms;
     tenants = t;
     billing = b;

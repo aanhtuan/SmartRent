@@ -72,6 +72,20 @@ class GeminiAdapterContractTests {
   }
 
   @Test
+  void utilityAdviceRequiresExactStructureTypesAndBounds() throws Exception {
+    frame("{\"summary\":\"Cần đối chiếu chỉ số\",\"possible_causes\":[],\"checks\":[\"Kiểm tra vòi nước\"],\"saving_tips\":[],\"evidence_periods\":[\"2026-05-01\"],\"requires_more_information\":false}");
+    assertThat(adapter.utilityAdvice("{}").checks()).containsExactly("Kiểm tra vòi nước");
+    assertThat(json.readTree(requestBody).has("tools")).isFalse();
+    frame("{\"summary\":\"Summary\",\"possible_causes\":[],\"checks\":[3],\"saving_tips\":[],\"evidence_periods\":[\"2026-05-01\"],\"requires_more_information\":false}");
+    assertThatThrownBy(()->adapter.utilityAdvice("{}")).isInstanceOf(AiInvalid.class);
+    frame("{\"summary\":\"Summary\",\"possible_causes\":[],\"checks\":[],\"saving_tips\":[],\"evidence_periods\":[\"2026-05-01\"],\"requires_more_information\":false,\"execute\":true}");
+    assertThatThrownBy(()->adapter.utilityAdvice("{}")).isInstanceOf(AiInvalid.class);
+    status=503;
+    assertThatThrownBy(()->adapter.utilityAdvice("{}")).isInstanceOf(AiUnavailable.class);
+    assertThat(requests.get()).isEqualTo(4);
+  }
+
+  @Test
   void sendsStructuredSchemaWithoutToolsAndValidatesOutput() throws Exception {
     frame(
         "{\"category\":\"PLUMBING\",\"priority\":\"HIGH\",\"summary\":\"Rò rỉ"

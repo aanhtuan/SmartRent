@@ -21,8 +21,10 @@ class MigrationUpgradeTests {
       new PostgreSQLContainer<>(
               DockerImageName.parse(
                       "postgres:17.11-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826")
-                  .asCompatibleSubstituteFor("postgres"))
-          .withDatabaseName("upgrade_test")
+                  .asCompatibleSubstituteFor("postgres"));
+
+  static {
+    DB.withDatabaseName("upgrade_test")
           .withUsername("smartrent_admin")
           .withPassword(UUID.randomUUID().toString())
           .withEnv("DB_MIGRATION_PASSWORD", MIGRATOR)
@@ -31,6 +33,7 @@ class MigrationUpgradeTests {
               MountableFile.forHostPath(
                   Path.of("..", "infra", "postgres", "01-roles.sh").toAbsolutePath()),
               "/docker-entrypoint-initdb.d/01-roles.sh");
+  }
 
   @Test
   void upgradesHistoricalIdentityWithoutChangingExistingDataOrV1Checksum() throws Exception {
@@ -61,7 +64,7 @@ class MigrationUpgradeTests {
             .load();
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().toString()).isEqualTo("29");
+    assertThat(latest.info().current().getVersion().toString()).isEqualTo("30");
     assertThat(latest.info().applied()[0].getChecksum()).isEqualTo(checksum);
     assertThat(latest.migrate().migrationsExecuted).isZero();
     try (var c = DriverManager.getConnection(DB.getJdbcUrl(), "smartrent_app", APP);

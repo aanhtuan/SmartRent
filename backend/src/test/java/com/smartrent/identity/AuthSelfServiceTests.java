@@ -17,22 +17,23 @@ import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+@ExtendWith(MockitoExtension.class)
 class AuthSelfServiceTests {
-  private EntityManager em;
-  private PasswordEncoder passwordEncoder;
-  private LoginService loginService;
+  @Mock private EntityManager em;
+  @Mock private PasswordEncoder passwordEncoder;
+  @Mock private TypedQuery<UserRecord> users;
+  @Mock private TypedQuery<PasswordResetTokenRecord> resetTokens;
   private AuthSelfService service;
 
   @BeforeEach
   void setUp() {
-    em = mock(EntityManager.class);
-    passwordEncoder = mock(PasswordEncoder.class);
-    loginService = mock(LoginService.class);
-
-    service = new AuthSelfService(passwordEncoder, loginService);
+    service = new AuthSelfService(passwordEncoder);
     ReflectionTestUtils.setField(service, "em", em);
   }
 
@@ -40,12 +41,12 @@ class AuthSelfServiceTests {
   void publicRegistrationIsDisabledWithoutDatabaseOrPasswordSideEffects() {
     assertThatThrownBy(() -> service.register("tenant@example.com", "secret123", "Tenant", null, "127.0.0.1"))
         .isInstanceOf(ApiFailure.class).hasFieldOrPropertyWithValue("status", 403);
-    verifyNoInteractions(em, passwordEncoder, loginService);
+    verifyNoInteractions(em, passwordEncoder);
   }
 
   @Test
   void forgotPasswordGeneratesResetToken() {
-    TypedQuery<UserRecord> query = mock(TypedQuery.class);
+    var query = users;
     when(em.createQuery(any(String.class), eq(UserRecord.class))).thenReturn(query);
     when(query.setParameter(eq("email"), any())).thenReturn(query);
 
@@ -63,7 +64,7 @@ class AuthSelfServiceTests {
 
   @Test
   void resetPasswordUpdatesHashAndMarksTokenUsed() {
-    TypedQuery<PasswordResetTokenRecord> query = mock(TypedQuery.class);
+    var query = resetTokens;
     when(em.createQuery(any(String.class), eq(PasswordResetTokenRecord.class))).thenReturn(query);
     when(query.setParameter(eq("token"), any())).thenReturn(query);
 

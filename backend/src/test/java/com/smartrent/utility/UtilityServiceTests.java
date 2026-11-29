@@ -29,7 +29,6 @@ class UtilityServiceTests {
 
   private final UUID landlordId = UUID.randomUUID();
   private final Actor landlord = new Actor(landlordId, AccountRole.LANDLORD);
-  private final Actor tenant = new Actor(UUID.randomUUID(), AccountRole.TENANT);
   private final UUID propertyId = UUID.randomUUID();
   private final UUID roomId = UUID.randomUUID();
   private final UUID contractId = UUID.randomUUID();

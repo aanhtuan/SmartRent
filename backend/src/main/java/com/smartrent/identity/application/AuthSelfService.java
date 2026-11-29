@@ -1,7 +1,5 @@
 package com.smartrent.identity.application;
 
-import com.smartrent.identity.domain.Account;
-import com.smartrent.identity.domain.AccountRole;
 import com.smartrent.identity.persistence.PasswordResetTokenRecord;
 import com.smartrent.identity.persistence.UserRecord;
 import com.smartrent.shared.api.ApiFailure;
@@ -22,11 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthSelfService {
   @PersistenceContext private EntityManager em;
   private final PasswordEncoder passwordEncoder;
-  private final LoginService loginService;
 
-  public AuthSelfService(PasswordEncoder passwordEncoder, LoginService loginService) {
+  public AuthSelfService(PasswordEncoder passwordEncoder) {
     this.passwordEncoder = passwordEncoder;
-    this.loginService = loginService;
   }
 
   public record ProfileView(

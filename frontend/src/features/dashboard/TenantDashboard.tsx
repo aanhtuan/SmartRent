@@ -1,3 +1,4 @@
+import { UtilitySummaryCard } from '../utility-insights/UtilitySummaryCard';
 import { WorkInbox } from '../coordination/WorkInbox';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -80,6 +81,7 @@ export const TenantDashboard: React.FC = () => {
   return (
     <div className="space-y-8 animate-in fade-in-50 duration-200">
       <WorkInbox/>
+      <UtilitySummaryCard contractId={activeContract?.id??contractsData?.items?.[0]?.id}/>
       {/* Welcome header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

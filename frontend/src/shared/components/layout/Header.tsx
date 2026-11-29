@@ -17,7 +17,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ onMenuToggle, title, subtitle }) => {
   const { user } = useAuth();
   const {pathname}=useLocation();
-  const section=pathname.includes('utilities')?'Điện nước':pathname.includes('invoices')?'Hóa đơn & Công nợ':pathname.includes('properties')?'Nhà trọ':pathname.includes('rooms')?'Phòng trọ':pathname.includes('tenants')?'Khách thuê':pathname.includes('contracts')?'Hợp đồng':pathname.includes('maintenance')?'Sửa chữa & Phản ánh':pathname.includes('notifications')?'Thông báo':'Tổng quan';
+  const section=pathname.includes('utility-insights')?'Thống kê điện nước':pathname.includes('utilities')?'Điện nước':pathname.includes('invoices')?'Hóa đơn & Công nợ':pathname.includes('properties')?'Nhà trọ':pathname.includes('rooms')?'Phòng trọ':pathname.includes('tenants')?'Khách thuê':pathname.includes('contracts')?'Hợp đồng':pathname.includes('maintenance')?'Sửa chữa & Phản ánh':pathname.includes('notifications')?'Thông báo':'Tổng quan';
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [liveAlert, setLiveAlert] = useState<string | null>(null);
 

@@ -169,8 +169,9 @@ public class WorkInbox {
       if (a.landlord() && ((Number) x.get("refund_due")).longValue() > 0)
         add(result, "refund", "invoice", id, "Hoàn lại khoản đã thu dư", today, role);
       if (a.landlord()
-          && ((List<Map<String, Object>>) x.get("proofs"))
-              .stream().anyMatch(p -> p.get("state").equals("PENDING")))
+          && ((List<?>) x.get("proofs"))
+              .stream().map(proof -> (Map<?, ?>) proof)
+              .anyMatch(p -> p.get("state").equals("PENDING")))
         add(result, "proof", "invoice", id, "Kiểm tra bằng chứng thanh toán", today, role);
     }
     for (var m : all(p -> maintenance.list(a, null, null, p, 100, null))) {

@@ -38,6 +38,7 @@ export const Sidebar: React.FC<SidebarProps> = ({isOpen,onClose}) => {
     {to:'/tenant/dashboard',label:'Tổng quan thuê trọ',icon:Home},
     {to:'/tenant/contracts',label:'Hợp đồng của tôi',icon:FileText},
     {to:'/invoices',label:'Hóa đơn từng khoản',icon:CreditCard},
+    {to:'/tenant/utility-insights',label:'Thống kê điện nước',icon:Zap},
     {to:'/tenant/maintenance',label:'Báo sửa chữa',icon:Wrench},
     {to:'/notifications',label:'Thông báo',icon:Bell},
   ];

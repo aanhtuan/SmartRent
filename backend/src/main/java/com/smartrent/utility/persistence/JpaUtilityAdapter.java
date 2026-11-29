@@ -63,7 +63,6 @@ class JpaUtilityAdapter implements UtilityRepository {
   }
 
   @Override
-  @SuppressWarnings("unchecked")
   public List<MeterReading> findReadingsByContract(UUID contractId) {
     var q =
         em.createQuery(
@@ -71,7 +70,14 @@ class JpaUtilityAdapter implements UtilityRepository {
                 + " r.billingPeriod DESC",
             MeterReadingRecord.class);
     q.setParameter("contractId", contractId);
-    return ((List<MeterReadingRecord>) q.getResultList()).stream().map(this::readingModel).toList();
+    return q.getResultList().stream().map(this::readingModel).toList();
+  }
+
+  @Override
+  public List<MeterReading> findReadingsBetween(UUID contractId, LocalDate from, LocalDate through) {
+    return em.createQuery("SELECT r FROM MeterReadingRecord r WHERE r.contractId=:contract AND r.billingPeriod BETWEEN :from AND :through ORDER BY r.billingPeriod", MeterReadingRecord.class)
+        .setParameter("contract",contractId).setParameter("from",from).setParameter("through",through)
+        .getResultList().stream().map(this::readingModel).toList();
   }
 
   @Override

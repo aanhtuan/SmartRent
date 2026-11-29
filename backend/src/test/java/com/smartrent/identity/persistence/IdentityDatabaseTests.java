@@ -34,8 +34,10 @@ class IdentityDatabaseTests {
       new PostgreSQLContainer<>(
               DockerImageName.parse(
                       "postgres:17.11-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826")
-                  .asCompatibleSubstituteFor("postgres"))
-          .withDatabaseName("smartrent_test")
+                  .asCompatibleSubstituteFor("postgres"));
+
+  static {
+    POSTGRES.withDatabaseName("smartrent_test")
           .withUsername("smartrent_admin")
           .withPassword(UUID.randomUUID().toString())
           .withEnv("DB_MIGRATION_PASSWORD", MIGRATION_PASSWORD)
@@ -44,6 +46,7 @@ class IdentityDatabaseTests {
               MountableFile.forHostPath(
                   Path.of("..", "infra", "postgres", "01-roles.sh").toAbsolutePath()),
               "/docker-entrypoint-initdb.d/01-roles.sh");
+  }
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -67,7 +70,7 @@ class IdentityDatabaseTests {
 
   @Test
   void migratesLatestSchemaAndKeepsIdentityAndHttpBoundary() throws Exception {
-    assertThat(flyway.info().current().getVersion().toString()).isEqualTo("29");
+    assertThat(flyway.info().current().getVersion().toString()).isEqualTo("30");
     try (var connection = application();
         var statement = connection.createStatement()) {
       try (var rs =

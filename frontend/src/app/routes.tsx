@@ -23,6 +23,7 @@ import { NotificationsPage } from '../features/notifications/NotificationsPage';
 import { Button } from '../shared/components/ui';
 import { Link } from 'react-router-dom';
 
+const UtilityInsightsPage = React.lazy(() => import('../features/utility-insights/UtilityInsightsPage').then(m=>({default:m.UtilityInsightsPage})));
 const CasePage = React.lazy(() => import('../features/coordination/CasePage').then(m=>({default:m.CasePage})));
 const InvoiceLedger = React.lazy(() => import('../features/payments/InvoiceLedger').then(m => ({ default: m.InvoiceLedger })));
 
@@ -65,6 +66,7 @@ export const AppRoutes: React.FC = () => {
           </ProtectedRoute>
         }
       >
+        <Route path="/tenant/utility-insights" element={<RoleGuard allowedRole="TENANT"><UtilityInsightsPage /></RoleGuard>} />
         {/* Landlord-only routes */}
         <Route path="/landlord/utilities" element={<RoleGuard allowedRole="LANDLORD"><UtilitiesPage /></RoleGuard>} />
         <Route

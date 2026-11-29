@@ -89,8 +89,8 @@ class JpaMaintenanceAdapter implements MaintenanceRepository {
     q.setParameter("landlord", landlord);
     q.setParameter("filter", filter);
     q.setParameter("status", status);
-    return ((List<MaintenanceRecord>) q.setFirstResult(offset).setMaxResults(limit).getResultList())
-        .stream().map(this::model).toList();
+    List<?> result = q.setFirstResult(offset).setMaxResults(limit).getResultList();
+    return result.stream().map(MaintenanceRecord.class::cast).map(this::model).toList();
   }
 
   private Maintenance model(MaintenanceRecord e) {
@@ -183,7 +183,7 @@ class JpaMaintenanceAdapter implements MaintenanceRepository {
             .setParameter("room", room)
             .setParameter("status", status)
             .setParameter("priority", priority);
-    return ((List<MaintenanceRecord>) q.setFirstResult(offset).setMaxResults(limit).getResultList())
-        .stream().map(this::model).toList();
+    List<?> result = q.setFirstResult(offset).setMaxResults(limit).getResultList();
+    return result.stream().map(MaintenanceRecord.class::cast).map(this::model).toList();
   }
 }

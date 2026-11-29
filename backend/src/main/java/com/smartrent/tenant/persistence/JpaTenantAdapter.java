@@ -43,8 +43,8 @@ class JpaTenantAdapter implements TenantRepository {
             TenantRecord.class);
     q.setParameter("actor", actor);
     q.setParameter("landlord", landlord);
-    return ((List<TenantRecord>) q.setFirstResult(offset).setMaxResults(limit).getResultList())
-        .stream().map(this::model).toList();
+    List<?> result = q.setFirstResult(offset).setMaxResults(limit).getResultList();
+    return result.stream().map(TenantRecord.class::cast).map(this::model).toList();
   }
 
   private Tenant model(TenantRecord e) {

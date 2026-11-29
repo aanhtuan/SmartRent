@@ -56,8 +56,10 @@ class DevAccountProvisioningTests {
       new PostgreSQLContainer<>(
               DockerImageName.parse(
                       "postgres:17.11-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826")
-                  .asCompatibleSubstituteFor("postgres"))
-          .withDatabaseName("smartrent_provisioning_test")
+                  .asCompatibleSubstituteFor("postgres"));
+
+  static {
+    POSTGRES.withDatabaseName("smartrent_provisioning_test")
           .withUsername("smartrent_admin")
           .withPassword(UUID.randomUUID().toString())
           .withEnv("DB_MIGRATION_PASSWORD", MIGRATION_PASSWORD)
@@ -66,6 +68,7 @@ class DevAccountProvisioningTests {
               MountableFile.forHostPath(
                   Path.of("..", "infra", "postgres", "01-roles.sh").toAbsolutePath()),
               "/docker-entrypoint-initdb.d/01-roles.sh");
+  }
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {

@@ -52,7 +52,7 @@ public class ContextAssistant {
     return value == null ? "chưa có dữ liệu" : value.toString();
   }
 
-  private static Map<String, Object> fields(Map<String, Object> source, String... names) {
+  private static Map<String, Object> fields(Map<?, ?> source, String... names) {
     var result = new LinkedHashMap<String, Object>();
     if (source != null)
       for (String name : names) if (source.containsKey(name)) result.put(name, source.get(name));
@@ -77,8 +77,8 @@ public class ContextAssistant {
       var x = invoices.view(id, a);
       var invoice = fields(x, "billing_period", "due_date", "issue_state", "payment_state",
           "total", "paid", "outstanding", "refund_due", "overdue");
-      var items = (List<Map<String, Object>>) x.getOrDefault("items", List.of());
-      invoice.put("items", items.stream().map(item -> fields(item, "category", "quantity",
+      var items = (List<?>) x.getOrDefault("items", List.of());
+      invoice.put("items", items.stream().map(item -> fields((Map<?, ?>) item, "category", "quantity",
           "unit_price", "amount", "paid", "outstanding", "refund_due")).toList());
       context.put("invoice", invoice);
       version = x.get("revision");
@@ -175,7 +175,8 @@ public class ContextAssistant {
       }
     }
     var thread = cases.view(a, type, id, 1, 50);
-    var messages = (List<Map<String, Object>>) thread.get("messages");
+    var messages = ((List<?>) thread.get("messages")).stream()
+        .map(message -> (Map<?, ?>) message).toList();
     context.put(
         "conversation",
         messages.stream().map(m -> Map.of("id", m.get("id"), "body", text((String) m.get("body")))).toList());

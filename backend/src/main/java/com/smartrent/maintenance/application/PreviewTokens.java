@@ -30,9 +30,7 @@ public class PreviewTokens {
     if (!file.isBlank())
       try {
         var values = j.readTree(java.nio.file.Files.readString(java.nio.file.Path.of(file)));
-        var fields = values.fields();
-        while (fields.hasNext()) {
-          var f = fields.next();
+        for (var f : values.properties()) {
           var bytes = Base64.getDecoder().decode(f.getValue().asText());
           if (!f.getKey().matches("[A-Za-z0-9_-]{1,40}") || bytes.length < 32)
             throw new IllegalArgumentException();

@@ -28,7 +28,7 @@ export function useNotificationsStream(onNotificationReceived?: (notification: S
         const payload = JSON.parse(lines.filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n'));
         if (!payload || typeof payload.type !== 'string' || typeof payload.message !== 'string') return;
         queryClient.invalidateQueries({ queryKey: ['notifications'] });
-        const keys=['work-inbox','case','case-source','contract-operations',...(payload.sourceType==='invoice'?['invoice','invoices','invoice-report']:payload.sourceType==='contract'?['contracts','tenant-contracts']:payload.sourceType==='maintenance_request'?['maintenance','maintenance-history']:[])];
+        const keys=['work-inbox','case','case-source','contract-operations',...(payload.sourceType==='invoice'?['invoice','invoices','invoice-report','utility-insights']:payload.sourceType==='contract'?['contracts','tenant-contracts']:payload.sourceType==='maintenance_request'?['maintenance','maintenance-history']:[])];
         for(const key of keys)void queryClient.invalidateQueries({queryKey:[key]});
         callback.current?.(payload as StreamNotification);
       } catch { /* Ignore malformed events without changing application state. */ }

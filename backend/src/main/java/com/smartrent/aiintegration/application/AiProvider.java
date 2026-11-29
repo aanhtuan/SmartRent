@@ -11,6 +11,25 @@ public interface AiProvider {
     throw new AiUnavailable();
   }
 
+  default UtilityAdvice utilityAdvice(String authorizedContext) { throw new AiUnavailable(); }
+
+  record UtilityAdvice(String summary,java.util.List<String> possibleCauses,java.util.List<String> checks,
+      java.util.List<String> savingTips,java.util.List<String> evidencePeriods,boolean requiresMoreInformation) {
+    public UtilityAdvice {
+      if(summary==null || summary.isBlank() || summary.length()>1000) throw new IllegalArgumentException("Invalid summary");
+      possibleCauses=bounded(possibleCauses); checks=bounded(checks); savingTips=bounded(savingTips);
+      if(evidencePeriods==null || evidencePeriods.isEmpty() || evidencePeriods.size()>4
+          || evidencePeriods.stream().anyMatch(p->p==null || !p.matches("[0-9]{4}-[0-9]{2}-01")))
+        throw new IllegalArgumentException("Invalid evidence periods");
+      evidencePeriods=java.util.List.copyOf(evidencePeriods);
+    }
+    private static java.util.List<String> bounded(java.util.List<String> values) {
+      if(values==null || values.size()>5 || values.stream().anyMatch(s->s==null || s.isBlank() || s.length()>300))
+        throw new IllegalArgumentException("Invalid utility advice");
+      return java.util.List.copyOf(values);
+    }
+  }
+
   record CaseAdvice(
       String intent,
       java.util.List<String> messageIds,

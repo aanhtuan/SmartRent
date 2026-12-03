@@ -1,3 +1,5 @@
+import { AiContent, AiList } from '../contextual-ai/AiContent';
+import { AiFeedback, AiLoading } from '../contextual-ai/AiFeedback';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../shared/context/AuthContext';
@@ -24,10 +26,16 @@ function MetricDetails({title,unit,metric}:{title:string;unit:string;metric:Util
 export function UtilityAdvicePanel({contract,month}:{contract:string;month:UtilityMonth}) {
  const advice=useMutation({mutationFn:()=>utilityInsightsApi.preview(contract,month.billing_period),retry:false});
  const lists=advice.data?[['Nguyên nhân có thể',advice.data.possible_causes],['Các bước kiểm tra',advice.data.checks],['Gợi ý tiết kiệm',advice.data.saving_tips]] as const:[];
- return <section className="space-y-4 rounded-card border border-border bg-surface p-5" aria-label="Gợi ý kiểm tra điện nước"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Gợi ý dành cho bạn</h2><Button onClick={()=>advice.mutate()} isLoading={advice.isPending}>AI giải thích</Button></div>
+ return <section className="min-w-0 space-y-5 rounded-card border border-border bg-surface p-4 sm:p-6" aria-label="Gợi ý kiểm tra điện nước"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Gợi ý dành cho bạn</h2><Button onClick={()=>advice.mutate()} isLoading={advice.isPending}>AI giải thích</Button></div>
   <p className="text-sm text-ink-secondary">Phân tích số liệu theo tháng giúp nhận biết thay đổi, chưa thể xác nhận rò rỉ hoặc phát hiện sự cố theo thời gian thực.</p>
-  {advice.error&&<p role="alert" className="text-sm">AI chưa trả được giải thích hợp lệ. Bạn vẫn có thể xem số liệu và làm các bước kiểm tra bên dưới.</p>}
-  {advice.data&&<div role="status" className="space-y-4"><p>{advice.data.summary}</p>{advice.data.requires_more_information&&<p>Cần thêm thông tin để nhận xét chắc chắn hơn.</p>}{lists.map(([title,items])=><div key={title}><h3 className="font-medium">{title}</h3><ul className="list-disc space-y-1 pl-5 text-sm">{items.map((s,i)=><li key={i}>{s}</li>)}</ul></div>)}<p className="text-xs text-ink-secondary">Kỳ được tham chiếu: {advice.data.evidence_periods.map(p=>p.slice(0,7)).join(', ')}. Đây là gợi ý AI; hãy đối chiếu trước khi làm theo.</p></div>}
+  {advice.isPending && <AiLoading />}
+  {advice.error&&<AiFeedback error>AI chưa trả được giải thích hợp lệ. Bạn vẫn có thể xem số liệu và làm các bước kiểm tra bên dưới.</AiFeedback>}
+  {advice.data&&<div className="min-w-0 space-y-6 border-t border-border pt-5">
+    <section className="space-y-3"><h3 className="font-semibold">Giải thích của AI</h3><AiContent text={advice.data.summary}/></section>
+    {advice.data.requires_more_information&&<AiFeedback>Cần thêm thông tin để nhận xét chắc chắn hơn.</AiFeedback>}
+    {lists.filter(([,items])=>items.length>0).map(([title,items])=><section key={title} className="min-w-0 space-y-3"><h3 className="font-semibold">{title}</h3><AiList items={items}/></section>)}
+    <p className="max-w-prose text-sm leading-6 text-ink-secondary">Kỳ được tham chiếu: {advice.data.evidence_periods.map(p=>p.slice(0,7)).join(', ')}. Đây là gợi ý AI; hãy đối chiếu trước khi làm theo.</p>
+  </div>}
   <details open={!!advice.error}><summary className="cursor-pointer text-sm font-medium">Các bước kiểm tra cơ bản</summary><ul className="mt-3 list-disc space-y-2 pl-5 text-sm"><li>Đối chiếu chỉ số cũ, mới, ngày ghi và đơn giá trên hóa đơn.</li><li>Kiểm tra thay đổi số người ở hoặc thời gian sử dụng thiết bị trong kỳ.</li><li>Với nước: quan sát đồng hồ khi không dùng nước, kiểm tra vòi và bồn cầu có chảy liên tục không.</li><li>Nếu chưa rõ nguyên nhân, liên hệ chủ trọ để kiểm tra thiết bị và đường ống.</li></ul></details>
  </section>;
 }

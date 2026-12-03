@@ -169,6 +169,37 @@ provider request and no business send. Logs: `/tmp/smartrent-ai-status-{tests,bu
 [Synthetic unavailable-state screenshot](screenshots/contextual-ai/provider-unavailable.png).
 Gemini generation remains unavailable in the live probe; no live-success claim.
 
+## Follow-up: tenant room and visible AI suggestions, 3 December 2026
+
+Task: automatically display an existing tenant's room and explain the maintenance
+AI's role. Branch `feat/contextual-ai`, base `0d36ccb2c43d6c425ee6bd3c3e44b414d491569a`.
+The form loads all pages of authorized ACTIVE contracts, deduplicates room IDs,
+and shows the single room read-only with its authorized room code. Multiple rooms
+require an explicit choice; the utility-report draft can still preselect its
+validated room. Account-scoped queries and pending/error/empty eligibility states
+prevent submission with an unresolved room. Room-code failure falls back to the
+known contract reference; backend authorization remains authoritative.
+
+The AI section describes classification, priority, summary and follow-up questions.
+These suggestions are visible before explicit apply. Apply changes only category
+and priority; description and business creation remain under the user's control.
+Editing input discards old/late previews, and unavailable AI preserves manual input.
+
+Verification: `npm run test:run` PASS (86 tests), `npm run build` PASS,
+`npm run lint` PASS with 0 errors and the existing MeterReadingModal warning;
+`npm run test:e2e -- tests/e2e/contextual-ai.spec.ts` PASS (5 Chromium journeys).
+The maintenance journeys verify automatic room display, explicit multiple-room
+selection, visible suggestions, no write on preview/apply, and no horizontal dialog
+overflow at 390 px. Unit tests cover tenancy lookup failure/empty state, late preview,
+AI unavailability and manual submission with the resolved room ID. Runtime Vite on
+5173 serves the updated component. Backend tests were not rerun: no backend change.
+Logs: `/tmp/smartrent-maintenance-room-{tests,build,lint,e2e}.log`.
+[Synthetic maintenance UI evidence](screenshots/contextual-ai/maintenance-room-ai.png).
+
+No new live provider call was made. Controlled fixtures do not establish live
+Gemini availability or classification quality. Existing local work/runtime/data
+were preserved; no commit, push, merge or deployment was performed.
+
 ## Follow-up: readable AI output with Impeccable, 3 December 2026
 
 The owner requested consistent, clear output across all AI result surfaces and

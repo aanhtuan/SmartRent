@@ -1,9 +1,11 @@
+import { AiContent, AiList } from '../contextual-ai/AiContent';
+import {useAuth} from '../../shared/context/AuthContext';
 import { useLocation, Link } from 'react-router-dom';
 import { MaintenanceTimeline } from './MaintenanceTimeline';
 import React, { useEffect, useRef, useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import {apiClient} from '../../shared/api/client';
-import { maintenanceApi, contractApi, mediaApi } from '../../shared/api';
+import { maintenanceApi, contractApi, mediaApi, roomApi } from '../../shared/api';
 import {
   Maintenance,
   MaintenanceCreateRequest,
@@ -11,6 +13,7 @@ import {
   MaintenanceCategory,
   MaintenancePriority,
   MaintenancePreviewResponse,
+  Contract,
 } from '../../shared/types';
 import {
   Card,
@@ -36,6 +39,7 @@ import {
   Wrench,
   Plus,
   Send,
+  Sparkles,
 } from 'lucide-react';
 
 export const TenantMaintenance: React.FC = () => {
@@ -53,33 +57,56 @@ export const TenantMaintenance: React.FC = () => {
   const submission=useRef({input:'',key:crypto.randomUUID()});
   const [preview,setPreview]=useState<MaintenancePreviewResponse|null>(null);
   const [previewBusy,setPreviewBusy]=useState(false);
-  const caps=useQuery({queryKey:['runtime-capabilities'],queryFn:()=>apiClient<{ai_enabled:boolean}>('/api/runtime-capabilities')});
+  const previewGeneration=useRef(0);
+  const {user}=useAuth();
+  useEffect(()=>{if(!preview)return;const timer=setTimeout(()=>setPreview(null),Math.max(0,Date.parse(preview.expires_at)-Date.now()));return()=>clearTimeout(timer);},[preview]);
+  const caps=useQuery({queryKey:['runtime-capabilities',user?.id],queryFn:()=>apiClient<{ai_enabled:boolean}>('/api/runtime-capabilities')});
   const [formError, setFormError] = useState<string | null>(null);
 
   const queryClient = useQueryClient();
 
   // Query tenant's active contracts to determine their room
-  const { data: contractsData } = useQuery({
-    queryKey: ['contracts', 'for-maintenance', location.state?.utilityDraft?.roomId],
-    queryFn: () => contractApi.list({ status: 'ACTIVE', room_id: location.state?.utilityDraft?.roomId, page: 1, page_size: 100 }),
-    enabled: isCreateOpen||!!location.state?.utilityDraft,
+  const contractsQuery = useQuery({
+    queryKey: ['contracts', 'for-maintenance', user?.id],
+    queryFn: async () => {
+      const items: Contract[] = [];
+      for (let page = 1; ; page++) {
+        const result = await contractApi.list({status: 'ACTIVE', page, page_size: 100});
+        items.push(...result.items);
+        if (result.items.length < 100) return items;
+      }
+    },
+    enabled: !!user?.id && (isCreateOpen||!!location.state?.utilityDraft),
   });
+  const contracts = contractsQuery.data;
+  const roomIds = [...new Set(contracts?.map(contract => contract.room_id) ?? [])];
+  const roomId = roomIds.length === 1 ? roomIds[0] : roomIds.includes(selectedRoomId) ? selectedRoomId : '';
+  const roomReady = contractsQuery.isSuccess && !contractsQuery.isFetching && !!roomId;
+  const roomDetails = useQueries({queries: roomIds.map(id => ({
+    queryKey: ['maintenance-room', user?.id, id],
+    queryFn: () => roomApi.get(id),
+    enabled: isCreateOpen,
+    retry: false,
+  }))});
+  const roomOptions = roomIds.map((id, index) => ({
+    value: id,
+    label: roomDetails[index]?.data?.room_code
+      ? `Phòng ${roomDetails[index].data.room_code}`
+      : `Phòng thuê (HĐ #${contracts?.find(contract => contract.room_id === id)?.id.slice(0, 8)})`,
+  }));
+  const previewScope=JSON.stringify([user?.id,roomId,roomReady,description,isCreateOpen]);
+  const previewScopeRef=useRef(previewScope);previewScopeRef.current=previewScope;
+  useEffect(()=>{setPreview(null);previewGeneration.current++;setPreviewBusy(false);},[previewScope]);
 
   useEffect(()=>{
     const draft=location.state?.utilityDraft;
-    if(draftApplied.current || !draft || !contractsData?.items.some(c=>c.room_id===draft.roomId))return;
+    if(draftApplied.current || !draft || !contracts?.some(c=>c.room_id===draft.roomId))return;
     draftApplied.current=true;
     setSelectedRoomId(draft.roomId);
     setDescription(typeof draft.description==='string'?draft.description.slice(0,4000):'');
     setCategory(['PLUMBING','ELECTRICITY'].includes(draft.category)?draft.category:'OTHER');
     setIsCreateOpen(true);
-  },[contractsData,location.state]);
-
-  React.useEffect(() => {
-    if (contractsData?.items && contractsData.items.length > 0 && !selectedRoomId) {
-      setSelectedRoomId(contractsData.items[0].room_id);
-    }
-  }, [contractsData, selectedRoomId]);
+  },[contracts,location.state]);
 
   // Query maintenance requests
   const {
@@ -88,7 +115,7 @@ export const TenantMaintenance: React.FC = () => {
     error,
     refetch,
   } = useQuery({
-    queryKey: ['maintenance', 'tenant-view', page],
+    queryKey: ['maintenance', 'tenant-view', user?.id, page],
     queryFn: () => maintenanceApi.list({ page, page_size: 10 }),
   });
 
@@ -119,30 +146,28 @@ export const TenantMaintenance: React.FC = () => {
   const resetWorkflow = () => {
     setSelectedRoomId('');
     setDescription('');
+    setCategory('OTHER');
+    setPriority('MEDIUM');
     setUploadedFiles([]);
     setFormError(null);setPreview(null);
   };
 
   const handleOpenCreate = () => {
     resetWorkflow();
-    // Default to the first active contract's room
-    if (contractsData?.items?.length) {
-      setSelectedRoomId(contractsData.items[0].room_id);
-    }
     setIsCreateOpen(true);
   };
 
   // Safe manual fallback submit (without AI)
   const handleManualFallbackSubmit = () => {
-    if (!selectedRoomId || !description.trim()) {
+    if (!roomReady || !description.trim()) {
       setFormError('Vui lòng chọn phòng và mô tả sự cố.');
       return;
     }
-    const input=JSON.stringify([selectedRoomId,description,category,priority]);
+    const input=JSON.stringify([roomId,description,category,priority]);
     if(input!==submission.current.input)submission.current={input,key:crypto.randomUUID()};
     const submissionKey = submission.current.key;
     submitMutation.mutate({
-      room_id: selectedRoomId,
+      room_id: roomId,
       original_description: description,
       submission_key: submissionKey,
       preview_token: null,
@@ -161,7 +186,6 @@ export const TenantMaintenance: React.FC = () => {
   }
 
   const requests = maintenanceData?.items ?? [];
-  const contracts = contractsData?.items ?? [];
 
   return (
     <div className="space-y-6">
@@ -240,9 +264,7 @@ export const TenantMaintenance: React.FC = () => {
                     </div>
 
                     {item.ai_summary && (
-                      <p className="text-xs text-primary bg-primary-soft/40 p-2 rounded-control border border-primary/20 line-clamp-1">
-                        ✨ Tóm tắt: {item.ai_summary}
-                      </p>
+                      <div className="min-w-0 space-y-1 border-t border-border pt-2"><p className="text-xs font-medium text-ink-secondary">Tóm tắt AI</p><div className="line-clamp-2"><AiContent text={item.ai_summary}/></div></div>
                     )}
                   </div>
 
@@ -278,17 +300,28 @@ export const TenantMaintenance: React.FC = () => {
               </div>
             )}
 
-            <Select
+            {contractsQuery.isPending || contractsQuery.isFetching ? (
+              <p role="status" className="text-sm text-ink-secondary">Đang xác định phòng đang thuê…</p>
+            ) : contractsQuery.isError ? (
+              <div role="alert" className="space-y-2 text-sm text-status-error">
+                <p>Chưa tải được phòng đang thuê. Nội dung bạn nhập vẫn được giữ.</p>
+                <Button type="button" variant="outline" onClick={() => contractsQuery.refetch()}>Tải lại phòng</Button>
+              </div>
+            ) : roomOptions.length === 1 ? (
+              <div className="space-y-1.5">
+                <label htmlFor="maintenance-current-room" className="block text-sm font-medium text-ink-secondary">Phòng đang ở</label>
+                <input id="maintenance-current-room" readOnly value={roomOptions[0].label} className="w-full h-11 px-3.5 rounded-control border border-border bg-surface-subtle text-ink" />
+                <p className="text-xs text-ink-muted">Đã xác định từ hợp đồng đang thuê của bạn.</p>
+              </div>
+            ) : roomOptions.length > 1 ? <Select
               label="Chọn phòng gặp sự cố"
-              value={selectedRoomId}
+              value={roomId}
               onChange={(e) => setSelectedRoomId(e.target.value)}
-              options={contracts.map((c) => ({
-                value: c.room_id,
-                label: `Phòng thuê (HĐ #${c.id.substring(0, 8)})`,
-              }))}
+              options={roomOptions}
               placeholder="Chọn một phòng trọ"
+              helperText="Bạn đang thuê nhiều phòng. Chọn phòng cần báo sự cố."
               required
-            />
+            /> : <p role="status" className="text-sm text-ink-secondary">Chưa có hợp đồng đang thuê để báo sự cố. Vui lòng kiểm tra hợp đồng hoặc liên hệ chủ trọ.</p>}
 
             <Textarea
               label="Mô tả sự cố chi tiết"
@@ -302,12 +335,54 @@ export const TenantMaintenance: React.FC = () => {
             />
 
             <div className="grid gap-4 sm:grid-cols-2"><Select label="Loại vấn đề" value={category} onChange={e=>setCategory(e.target.value as MaintenanceCategory)} options={Object.entries(maintenanceCategoryMap).map(([value,label])=>({value,label}))}/><Select label="Mức độ ưu tiên" value={priority} onChange={e=>setPriority(e.target.value as MaintenancePriority)} options={Object.entries(maintenancePriorityMap).map(([value,state])=>({value,label:state.label}))}/></div>
-            {caps.data?.ai_enabled&&<div className="space-y-3 rounded-control border border-border p-4"><p className="text-sm">AI đọc mô tả bạn nhập để đề xuất. Kiểm tra rồi chọn áp dụng; gửi yêu cầu là bước riêng.</p><Button type="button" variant="outline" isLoading={previewBusy} disabled={!description.trim()||!selectedRoomId} onClick={async()=>{setPreviewBusy(true);setFormError(null);try{setPreview(await maintenanceApi.preview({room_id:selectedRoomId,original_description:description}));}catch(e){setFormError(e instanceof Error?e.message:'AI chưa khả dụng. Bạn vẫn có thể gửi thủ công.');}finally{setPreviewBusy(false);}}}>Gợi ý loại vấn đề và thông tin cần bổ sung</Button>{preview&&<div className="space-y-3 text-sm">{preview.classification?<><p>{preview.classification.summary}</p>{preview.classification.missing_information.map((x,i)=><p key={i}>Cần bổ sung: {x}</p>)}<Button type="button" variant="outline" disabled={preview.original_description!==description||preview.room_id!==selectedRoomId} onClick={()=>{setCategory(preview.classification!.category);setPriority(preview.classification!.priority);}}>Áp dụng loại và mức ưu tiên đề xuất</Button></>:<p role="status">AI chưa trả được gợi ý hợp lệ. Nội dung vẫn được giữ để gửi thủ công.</p>}</div>}</div>}
+            {caps.data?.ai_enabled && (
+              <section aria-label="AI hỗ trợ báo sự cố" className="space-y-3 rounded-control border border-primary/20 bg-primary-soft/20 p-4">
+                <h3 className="flex items-center gap-2 font-semibold text-ink"><Sparkles className="h-4 w-4 text-primary" />AI hỗ trợ báo sự cố</h3>
+                <p className="text-sm text-ink-secondary">Từ mô tả của bạn, AI gợi ý loại sự cố, mức độ ưu tiên, tóm tắt và hỏi thêm thông tin còn thiếu để chủ trọ dễ xử lý.</p>
+                <Button type="button" variant="outline" isLoading={previewBusy} disabled={!description.trim() || !roomReady} onClick={async () => {
+                  const generation = ++previewGeneration.current, scope = previewScope;
+                  setPreviewBusy(true); setPreview(null); setFormError(null);
+                  try {
+                    const result = await maintenanceApi.preview({room_id: roomId, original_description: description});
+                    if (generation === previewGeneration.current && previewScopeRef.current === scope) setPreview(result);
+                  } catch {
+                    if (generation === previewGeneration.current && previewScopeRef.current === scope) setFormError('Chưa thể phân tích với AI. Bạn vẫn có thể tự chọn loại, mức ưu tiên và gửi yêu cầu.');
+                  } finally {
+                    if (generation === previewGeneration.current) setPreviewBusy(false);
+                  }
+                }}>Phân tích với AI</Button>
+                {!description.trim() && <p className="text-xs text-ink-muted">Nhập mô tả sự cố ở trên để bật phân tích AI.</p>}
+                <p className="text-xs text-ink-secondary">Bạn kiểm tra rồi chọn áp dụng gợi ý. Chỉ nút Gửi yêu cầu mới gửi đến chủ trọ.</p>
+                {preview && (
+                  <div aria-live="polite" className="space-y-3 border-t border-primary/20 pt-3 text-sm">
+                    {preview.classification ? <>
+                      <h4 className="font-semibold text-ink">Gợi ý từ AI — bạn có thể chỉnh sửa</h4>
+                      <dl className="grid gap-3 sm:grid-cols-2">
+                        <div><dt className="text-xs text-ink-secondary">Loại sự cố đề xuất</dt><dd className="font-medium text-ink">{maintenanceCategoryMap[preview.classification.category]}</dd></div>
+                        <div><dt className="text-xs text-ink-secondary">Mức ưu tiên đề xuất</dt><dd className="font-medium text-ink">{maintenancePriorityMap[preview.classification.priority].label}</dd></div>
+                      </dl>
+                      <div className="space-y-2"><h4 className="font-semibold">Tóm tắt của AI</h4><AiContent text={preview.classification.summary}/></div>
+                      {preview.classification.missing_information.length > 0 && <div className="space-y-1">
+                        <p className="font-medium">Thông tin cần bổ sung</p>
+                        <AiList items={preview.classification.missing_information.slice(0, 5)}/>
+                        <p className="text-xs text-ink-secondary">Bổ sung vào mô tả rồi bấm Phân tích với AI lần nữa, hoặc gửi với nội dung hiện tại.</p>
+                      </div>}
+                      <Button type="button" variant="outline" disabled={!roomReady || preview.original_description !== description || preview.room_id !== roomId} onClick={() => {
+                        setCategory(preview.classification!.category);
+                        setPriority(preview.classification!.priority);
+                      }}>Áp dụng loại và mức ưu tiên đề xuất</Button>
+                    </> : <p role="status">{preview.ai_classification_status === 'UNAVAILABLE'
+                      ? 'Dịch vụ AI đang tạm thời không khả dụng. Bạn vẫn có thể tự chọn loại, mức ưu tiên và gửi yêu cầu.'
+                      : 'Phản hồi AI chưa hợp lệ nên chưa được hiển thị. Bạn vẫn có thể tự chọn loại, mức ưu tiên và gửi yêu cầu.'}</p>}
+                  </div>
+                )}
+              </section>
+            )}
             <p className="text-sm text-ink-secondary">Sau khi gửi yêu cầu, bạn có thể thêm ảnh vào hồ sơ sự cố.</p>
 
             <div className="flex justify-end gap-3 pt-3">
               <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Hủy</Button>
-              <Button type="submit" isLoading={submitMutation.isPending} leftIcon={<Send className="w-4 h-4" />}>Gửi yêu cầu</Button>
+              <Button type="submit" disabled={!roomReady || !description.trim()} isLoading={submitMutation.isPending} leftIcon={<Send className="w-4 h-4" />}>Gửi yêu cầu</Button>
             </div>
           </form>
       </Dialog>

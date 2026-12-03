@@ -75,6 +75,51 @@ for(const role of ['TENANT','LANDLORD'] as const) test(`${role}: contextual expl
  await page.screenshot({path:info.outputPath(`${role.toLowerCase()}-contextual-ai-mobile.png`)});
 });
 
+test('maintenance preview preserves the original and never creates a request',async({page},info)=>{
+ await page.setViewportSize({width:1280,height:1400});
+ const f=await fixture(page,'TENANT');
+ await page.locator('nav a[href="/tenant/maintenance"]').first().click();
+ await page.getByRole('button',{name:'Báo sự cố mới'}).click();
+ await expect(page.getByLabel('Phòng đang ở')).toHaveValue('Phòng A101');
+ await expect(page.getByLabel('Chọn phòng gặp sự cố')).toHaveCount(0);
+ expect(f.previews).toHaveLength(0);
+ const original='Vòi nước bếp bị rò từ sáng nay.';
+ await page.getByLabel('Mô tả sự cố chi tiết').fill(original);
+ await page.getByRole('button',{name:'Phân tích với AI'}).click();
+ await expect(page.getByText('Nước rò ở vị trí nào?')).toBeVisible();
+ await expect(page.getByLabel('Mô tả sự cố chi tiết')).toHaveValue(original);
+ expect(f.writes).toHaveLength(0);
+ await expect(page.locator('dd').filter({hasText:'Nước / Vệ sinh'})).toBeVisible();
+ await expect(page.locator('dd').filter({hasText:'Trung bình'})).toBeVisible();
+ await page.getByRole('dialog').screenshot({path:info.outputPath('maintenance-room-ai.png')});
+ await page.getByRole('button',{name:'Áp dụng loại và mức ưu tiên đề xuất'}).click();
+ await expect(page.getByLabel('Loại vấn đề')).toHaveValue('PLUMBING');
+ await page.getByLabel('Mô tả sự cố chi tiết').fill(original+' Rò tại chân vòi.');
+ await expect(page.getByText('Nước rò ở vị trí nào?')).toHaveCount(0);
+ expect(f.writes).toHaveLength(0);
+ await page.setViewportSize({width:390,height:844});
+ await expect(page.getByRole('dialog')).toBeVisible();
+ expect(await page.getByRole('dialog').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+});
+
+test('maintenance with multiple rented rooms requires an explicit room choice',async({page})=>{
+ const f=await fixture(page,'TENANT');
+ await page.route('**/api/contracts?**',route=>route.fulfill({json:{items:['101','202'].map(code=>({id:`contract-${code}`,room_id:`room-${code}`,tenant_profile_id:'tenant-profile-ai',start_date:'2026-01-01',end_date:'2026-12-31',status:'ACTIVE'})),page:1,page_size:100}}));
+ await page.route('**/api/rooms/room-*',route=>{
+  const id=new URL(route.request().url()).pathname.split('/').pop()!;
+  return route.fulfill({json:{id,property_id:'property-ai',room_code:id.slice(5),status:'OCCUPIED'}});
+ });
+ await page.locator('nav a[href="/tenant/maintenance"]').first().click();
+ await page.getByRole('button',{name:'Báo sự cố mới'}).click();
+ await page.getByLabel('Mô tả sự cố chi tiết').fill('Đèn trần bị hỏng.');
+ await expect(page.getByLabel('Chọn phòng gặp sự cố')).toHaveValue('');
+ await expect(page.getByRole('button',{name:'Gửi yêu cầu',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Phân tích với AI'})).toBeDisabled();
+ await page.getByLabel('Chọn phòng gặp sự cố').selectOption('room-202');
+ await expect(page.getByRole('button',{name:'Gửi yêu cầu',exact:true})).toBeEnabled();
+ expect(f.previews).toHaveLength(0);expect(f.writes).toHaveLength(0);
+});
+
 test('provider unavailability is distinct from invalid output and never retries or sends',async({page},info)=>{
  const f=await fixture(page,'TENANT');
  await page.locator('a[href="/cases/contract/contract-ai"]').first().click();

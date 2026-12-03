@@ -20,8 +20,9 @@ public class InvoicePaymentQrController {
   }
 
   @GetMapping
-  Object get(@PathVariable UUID id) {
-    return service.view(Actor.current(), id);
+  org.springframework.http.ResponseEntity<?> get(@PathVariable UUID id) {
+    return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+        .body(service.view(Actor.current(), id));
   }
 
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

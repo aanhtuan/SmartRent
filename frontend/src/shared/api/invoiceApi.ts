@@ -1,7 +1,11 @@
 import { apiClient } from './client';
 import { Invoice,InvoiceSummary } from '../types/invoice';
 import { PageResponse } from '../types';
-export interface InvoicePaymentQr { qr: { id:string; file_name:string; created_at:string } | null; }
+export interface InvoicePaymentQr {
+ qr: { id:string; file_name:string; created_at:string } | null;
+ status: 'NONE' | 'READY' | 'MANUAL' | 'NOT_PAYABLE';
+ transfer_qr: { image_data_url:string; amount:number; reference:string; invoice_revision:number } | null;
+}
 const post=(path:string,body:unknown)=>apiClient<Invoice>(path,{method:'POST',body:JSON.stringify(body)});
 export const invoiceApi={
  paymentQr:(id:string)=>apiClient<InvoicePaymentQr>(`/api/invoices/${id}/payment-qr`),

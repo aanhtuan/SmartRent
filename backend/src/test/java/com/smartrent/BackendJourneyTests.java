@@ -587,6 +587,42 @@ class BackendJourneyTests {
     assertThat(actual.path("paid").asLong()).isZero();
     assertThat(actual.path("outstanding").asLong()).isEqualTo(1000);
     assertThat(actual.path("receipts").size()).isZero();
+    assertThat(success(HttpMethod.GET, route, null, f.tenant(), 200).path("status").asText()).isEqualTo("MANUAL");
+
+    // Synthetic NAPAS account QR. The generated payload must follow actual ledger changes.
+    String payload = "00020101021138540010A00000072701240006970422011012345678900208QRIBFTTA5303704540410005802VN62110807OLDNOTE6304A21A";
+    bytes.reset();
+    com.google.zxing.client.j2se.MatrixToImageWriter.writeToStream(
+        new com.google.zxing.MultiFormatWriter().encode(payload, com.google.zxing.BarcodeFormat.QR_CODE, 480, 480), "PNG", bytes);
+    var dynamicForm = new org.springframework.util.LinkedMultiValueMap<String, Object>();
+    dynamicForm.add("file", new HttpEntity<>(new org.springframework.core.io.ByteArrayResource(bytes.toByteArray()) {
+      @Override public String getFilename() { return "payment-qr.png"; }
+    }, fileHeaders));
+    assertThat(http.exchange(route, HttpMethod.POST, new HttpEntity<>(dynamicForm, headers), String.class)
+        .getStatusCode().value()).isEqualTo(200);
+    var ready = success(HttpMethod.GET, route, null, f.tenant(), 200);
+    assertThat(ready.path("status").asText()).isEqualTo("READY");
+    assertThat(ready.path("transfer_qr").path("amount").asLong()).isEqualTo(1000);
+    assertThat(ready.path("transfer_qr").path("reference").asText()).isEqualTo("SR" + id.replace("-", "").toUpperCase(java.util.Locale.ROOT));
+    var receipt = success(HttpMethod.POST, "/api/invoices/" + id + "/receipts", Map.of(
+        "submission_key", UUID.randomUUID().toString(), "amount", 400,
+        "received_date", period.toString(), "method", "CASH", "reference", "synthetic-qr-receipt",
+        "allocations", List.of(Map.of("item_id", actual.path("items").get(0).path("id").asText(), "amount", 400))), f.owner(), 200);
+    ready = success(HttpMethod.GET, route, null, f.tenant(), 200);
+    assertThat(ready.path("transfer_qr").path("amount").asLong()).isEqualTo(600);
+    assertThat(ready.path("transfer_qr").path("invoice_revision").asLong()).isEqualTo(receipt.path("revision").asLong());
+    var image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(java.util.Base64.getDecoder().decode(
+        ready.path("transfer_qr").path("image_data_url").asText().split(",")[1])));
+    String decoded = new com.google.zxing.MultiFormatReader().decode(new com.google.zxing.BinaryBitmap(
+        new com.google.zxing.common.HybridBinarizer(new com.google.zxing.client.j2se.BufferedImageLuminanceSource(image))),
+        Map.of(com.google.zxing.DecodeHintType.POSSIBLE_FORMATS, List.of(com.google.zxing.BarcodeFormat.QR_CODE),
+            com.google.zxing.DecodeHintType.TRY_HARDER, true)).getText();
+    assertThat(decoded).contains("5403600").contains("SR" + id.replace("-", "").toUpperCase(java.util.Locale.ROOT));
+    var unchanged = success(HttpMethod.GET, "/api/invoices/" + id, null, f.tenant(), 200);
+    assertThat(unchanged.path("paid").asLong()).isEqualTo(400);
+    assertThat(unchanged.path("receipts").size()).isEqualTo(1);
+    success(HttpMethod.GET, route, null, other, 404);
+    success(HttpMethod.GET, route, null, stranger, 404);
   }
 
   @Test

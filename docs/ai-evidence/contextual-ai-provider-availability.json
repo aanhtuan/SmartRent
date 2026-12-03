@@ -1,0 +1,12 @@
+{
+  "checked_at": "2026-12-03T12:56:05.713220+00:00",
+  "model": "gemma-4-26b-a4b-it",
+  "synthetic_only": true,
+  "attempts": 1,
+  "timeout_seconds": 10,
+  "runtime_configuration_matches": true,
+  "provider_http_status": 503,
+  "provider_error_status": "UNAVAILABLE",
+  "high_demand": true,
+  "elapsed_seconds": 0.66
+}

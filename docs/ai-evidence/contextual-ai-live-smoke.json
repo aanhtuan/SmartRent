@@ -1,0 +1,19 @@
+{
+  "synthetic_only": true,
+  "model": "gemma-4-26b-a4b-it",
+  "review_status": "AGENT_REVIEWED_PENDING_OWNER_SEMANTIC_REVIEW",
+  "planned": 1,
+  "attempted": 1,
+  "classification_count": 0,
+  "classification_correct": 0,
+  "results": [
+    {
+      "id": "invoice-01",
+      "kind": "invoice",
+      "state": "PROVIDER_UNAVAILABLE"
+    }
+  ],
+  "state": "PROVIDER_UNAVAILABLE",
+  "observed_on": "2026-12-03",
+  "transport_observation": "TimeoutException at the configured 10-second deadline; no automatic retry"
+}

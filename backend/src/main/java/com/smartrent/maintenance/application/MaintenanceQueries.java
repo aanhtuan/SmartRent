@@ -33,6 +33,14 @@ public class MaintenanceQueries {
   }
 
   @Transactional(readOnly = true)
+  public java.util.List<java.util.Map<String,Object>> historySnapshot(Actor actor, UUID id) {
+    visible(id, actor);
+    var entries = repo.history(id);
+    return entries.stream().skip(Math.max(0, entries.size()-100))
+        .map(h -> java.util.Map.<String,Object>of("status", h.status(), "created_at", h.createdAt())).toList();
+  }
+
+  @Transactional(readOnly = true)
   public boolean open(UUID room) {
     return repo.open(room);
   }

@@ -113,6 +113,10 @@ class ContextAssistantTests {
             .get("facts")
             .toString();
     assertThat(facts).contains("3100000 / 3300000", "500000 / 600000", "đã thay đổi", "2026-12-01");
+    var providerContext=org.mockito.ArgumentCaptor.forClass(String.class);
+    verify(ai).advice(eq(actor.id()),anyString(),providerContext.capture());
+    assertThat(providerContext.getValue()).contains("\"rent_change\":200000", "\"deposit_change\":100000",
+        "\"previous_duration_days\":30", "\"successor_duration_days\":365", "\"duration_change_days\":335");
     var old = contracts.visible(id, actor);
     old.depositAmount = null;
     old.paymentDay = null;
@@ -132,6 +136,45 @@ class ContextAssistantTests {
             () -> assistant.preview(actor, "contract", id, "SUMMARY", "Xem dữ liệu khác"))
         .isInstanceOf(ApiFailure.class);
     verifyNoInteractions(ai, contracts, cases);
+    assertThatThrownBy(() -> assistant.sourceVersion(actor,"contract",id)).isInstanceOf(ApiFailure.class);
+    verifyNoInteractions(ai, contracts, cases);
+  }
+
+  @Test void sourceVersionTracksRelatedContractChangesWithoutCallingProvider() {
+    var nextId=UUID.randomUUID();var next=new Contract();next.id=nextId;next.monthlyRent=3300000L;
+    next.startDate=java.time.LocalDate.parse("2026-12-01");next.endDate=java.time.LocalDate.parse("2027-11-30");
+    when(contracts.visible(nextId,actor)).thenReturn(next);
+    when(operations.renewal(id)).thenReturn(Map.of("previous_id",id,"successor_id",nextId));
+    var before=assistant.sourceVersion(actor,"contract",id);
+    next.monthlyRent=3400000L;
+    assertThat(assistant.sourceVersion(actor,"contract",id)).isNotEqualTo(before);
+    assertThat(before).containsOnlyKeys("source_version");
+    verify(ai,never()).advice(any(),anyString(),anyString());
+  }
+
+  @Test void utilityComparisonUsesOnlyTheExactPreviousMonthAndKeepsTheAlertBaselineSeparate() {
+    var billing=mock(com.smartrent.payment.application.InvoiceInsightFacts.class);
+    var utilities=mock(com.smartrent.analytics.application.UtilityInsightsService.class);
+    var json=new ObjectMapper().findAndRegisterModules();
+    var service=new ContextAssistant(access,cases,contracts,operations,mock(MaintenanceQueries.class),invoices,ai,policy,json,billing,utilities);
+    var contract=UUID.randomUUID();var previousId=UUID.randomUUID();var period=java.time.LocalDate.parse("2026-11-01");
+    when(invoices.view(id,actor)).thenReturn(Map.of("contract_id",contract,"billing_period",period));
+    when(billing.snapshot(actor,id)).thenReturn(Map.of("total",3100000,"paid",0,"outstanding",3100000,"refund_due",0,"revision",1,"previous_invoice_id",previousId));
+    when(cases.view(actor,"invoice",id,1,50)).thenReturn(Map.of("messages",List.of(),"revision",1));
+    var now=new com.smartrent.analytics.domain.UtilityInsightPolicy.Metric(new java.math.BigDecimal("150"),new java.math.BigDecimal("4000"),java.math.BigDecimal.ZERO,null,null,31L,null,null,null,null,"HIGH_USAGE");
+    var before=new com.smartrent.analytics.domain.UtilityInsightPolicy.Metric(new java.math.BigDecimal("100"),new java.math.BigDecimal("3500"),java.math.BigDecimal.ZERO,null,null,30L,null,null,null,null,"NORMAL");
+    var current=new com.smartrent.analytics.application.UtilityInsightsService.Month(id,period,now,now,java.math.BigDecimal.ZERO,java.math.BigDecimal.ZERO,java.math.BigDecimal.ZERO,false);
+    var prior=new com.smartrent.analytics.application.UtilityInsightsService.Month(previousId,period.minusMonths(1),before,before,java.math.BigDecimal.ZERO,java.math.BigDecimal.ZERO,java.math.BigDecimal.ZERO,false);
+    when(utilities.caseInsights(actor,contract,period)).thenReturn(new com.smartrent.analytics.application.UtilityInsightsService.Insights(contract,50,3,List.of(current,prior)));
+    when(ai.advice(any(),anyString(),anyString())).thenReturn(new AiProvider.CaseAdvice("REVIEW_INVOICE",List.of(),List.of(),false));
+    var result=service.preview(actor,"invoice",id,"EXPLAIN","So sánh tháng trước");
+    String facts=result.get("fact_items").toString();
+    assertThat(facts).contains("electricity_comparison.quantity_change", "value=50", "electricity_comparison.unit_rate_change", "value=500", "measurement_days_change", "value=1");
+    var priorFacts=((List<?>)result.get("fact_items")).stream().map(x->(Map<?,?>)x).filter(x->x.get("id").toString().startsWith("previous_electricity.")).toList();
+    assertThat(priorFacts).allSatisfy(x->assertThat(x.get("source_id")).isEqualTo(previousId));
+    var gap=new com.smartrent.analytics.application.UtilityInsightsService.Month(previousId,period.minusMonths(2),before,before,java.math.BigDecimal.ZERO,java.math.BigDecimal.ZERO,java.math.BigDecimal.ZERO,false);
+    when(utilities.caseInsights(actor,contract,period)).thenReturn(new com.smartrent.analytics.application.UtilityInsightsService.Insights(contract,50,3,List.of(current,gap)));
+    assertThat(service.preview(actor,"invoice",id,"EXPLAIN","So sánh").get("fact_items").toString()).doesNotContain("electricity_comparison", "previous_electricity");
   }
 
   @Test
@@ -187,4 +230,33 @@ class ContextAssistantTests {
     assertThat(assistant.preview(actor, "contract", id, "SUMMARY", "Tóm tắt").get("state"))
         .isEqualTo("RATE_LIMITED");
   }
+  @Test void groundedNarrativeResolvesOnlyAuthorizedFactsAndClearsEveryOutputOnInvalidReference() {
+    when(ai.advice(eq(actor.id()), anyString(), anyString())).thenReturn(new AiProvider.CaseAdvice("REVIEW_CONTRACT",List.of(),List.of(),false,
+        "Đối chiếu {{fact:contract.monthly_rent}}.","Xin làm rõ điều khoản trước khi xác nhận.",List.of(),List.of("Đọc văn bản gốc."),List.of("contract.monthly_rent")));
+    var result=assistant.preview(actor,"contract",id,"EXPLAIN","Giải thích");
+    assertThat(result.get("summary").toString()).contains("3100000");
+    assertThat(result.get("suggestion").toString()).contains("Xin làm rõ");
+    for (String unsafe : List.of("{{fact:hidden.total}}", "Đã trả 9000000 đồng")) {
+      when(ai.advice(eq(actor.id()), anyString(), anyString())).thenReturn(new AiProvider.CaseAdvice("REVIEW_CONTRACT",List.of(),List.of(),false,
+          unsafe,"Xin kiểm tra.",List.of(),List.of(),List.of()));
+      var invalid=assistant.preview(actor,"contract",id,"EXPLAIN","Giải thích");
+      assertThat(invalid).containsEntry("state","INVALID").containsEntry("summary","").containsEntry("suggestion","");
+      assertThat((List<?>)invalid.get("fact_items")).isNotEmpty();
+    }
+  }
+
+  @Test void successorClauseCitationPointsToTheActualContractAndNeverQuotesRedactionMarkers() {
+    var nextId=UUID.randomUUID();var next=new Contract();next.id=nextId;
+    next.startDate=java.time.LocalDate.parse("2026-12-01");next.endDate=java.time.LocalDate.parse("2027-11-30");
+    next.monthlyRent=3300000L;next.depositAmount=600000L;next.terms="Hai bên đối chiếu điều khoản kỳ mới.";
+    when(contracts.visible(nextId,actor)).thenReturn(next);
+    when(operations.renewal(id)).thenReturn(Map.of("previous_id",id,"successor_id",nextId));
+    when(ai.advice(eq(actor.id()),anyString(),anyString())).thenReturn(new AiProvider.CaseAdvice("REVIEW_CONTRACT",List.of(),List.of(next.terms),false));
+    var result=assistant.preview(actor,"contract",id,"EXPLAIN","So sánh hợp đồng");
+    assertThat(((Map<?,?>)((List<?>)result.get("citations")).get(0)).get("id")).isEqualTo(nextId);
+    next.terms="Thông tin [REDACTED]";
+    when(ai.advice(eq(actor.id()),anyString(),anyString())).thenReturn(new AiProvider.CaseAdvice("REVIEW_CONTRACT",List.of(),List.of(next.terms),false));
+    assertThat(assistant.preview(actor,"contract",id,"EXPLAIN","Trích điều khoản")).containsEntry("state","INVALID");
+  }
+
 }

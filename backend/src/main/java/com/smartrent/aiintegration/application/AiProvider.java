@@ -31,28 +31,29 @@ public interface AiProvider {
   }
 
   record CaseAdvice(
-      String intent,
-      java.util.List<String> messageIds,
-      java.util.List<String> contractQuotes,
-      boolean requiresMoreInformation) {
+      String intent, java.util.List<String> messageIds, java.util.List<String> contractQuotes,
+      boolean requiresMoreInformation, String summary, String draftReply,
+      java.util.List<String> missingInformation, java.util.List<String> nextSteps,
+      java.util.List<String> factIds) {
+    public CaseAdvice(String intent, java.util.List<String> messages, java.util.List<String> quotes, boolean missing) {
+      this(intent, messages, quotes, missing, "", "", java.util.List.of(), java.util.List.of(), java.util.List.of());
+    }
     public CaseAdvice {
-      if (!java.util.Set.of(
-                  "ASK_CLARIFICATION",
-                  "REVIEW_CONTRACT",
-                  "REVIEW_INVOICE",
-                  "REVIEW_MAINTENANCE",
-                  "ARRANGE_APPOINTMENT",
-                  "ACKNOWLEDGE")
-              .contains(intent)
-          || messageIds == null
-          || messageIds.size() > 10
-          || contractQuotes == null
-          || contractQuotes.size() > 5
-          || messageIds.stream().anyMatch(x -> x == null || x.length() != 36)
-          || contractQuotes.stream().anyMatch(x -> x == null || x.isBlank() || x.length() > 500))
-        throw new IllegalArgumentException("Invalid grounded advice.");
-      messageIds = java.util.List.copyOf(messageIds);
-      contractQuotes = java.util.List.copyOf(contractQuotes);
+      if (intent == null || !java.util.Set.of("ASK_CLARIFICATION", "REVIEW_CONTRACT", "REVIEW_INVOICE",
+              "REVIEW_MAINTENANCE", "ARRANGE_APPOINTMENT", "ACKNOWLEDGE").contains(intent)
+          || summary == null || summary.length() > 2000 || draftReply == null || draftReply.length() > 3000)
+        throw new IllegalArgumentException("Invalid grounded advice");
+      messageIds = bounded(messageIds, 10, 36);
+      if (messageIds.stream().anyMatch(x -> !x.matches("[a-fA-F0-9-]{36}"))) throw new IllegalArgumentException();
+      contractQuotes = bounded(contractQuotes, 5, 500);
+      missingInformation = bounded(missingInformation, 5, 200);
+      nextSteps = bounded(nextSteps, 5, 300);
+      factIds = bounded(factIds, 40, 100);
+    }
+    private static java.util.List<String> bounded(java.util.List<String> values, int count, int length) {
+      if (values == null || values.size() > count || values.stream().anyMatch(x -> x == null || x.isBlank() || x.length() > length))
+        throw new IllegalArgumentException("Invalid grounded advice list");
+      return java.util.List.copyOf(values);
     }
   }
 

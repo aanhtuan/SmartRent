@@ -1,5 +1,6 @@
 import { AiContent, AiList } from '../contextual-ai/AiContent';
 import { AiFeedback, AiLoading } from '../contextual-ai/AiFeedback';
+import { ContextAiPanel } from '../contextual-ai/ContextAiPanel';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../shared/context/AuthContext';
@@ -57,6 +58,7 @@ export function UtilityInsightsPage() {
   {(!!selectedContract&&query.isPending)||invoice.isFetching?<Skeleton className="h-64"/>:query.data&&!query.data.months.length?<p>Chưa có hóa đơn đã phát hành để thống kê.</p>:query.data&&!month?<p>Kỳ này chưa có dữ liệu thống kê hợp lệ hoặc hóa đơn đã được hủy. Hãy chọn kỳ khác.</p>:month&&<>
    <BillingPeriodNavigation months={query.data!.months} selected={month.billing_period} onSelect={selectPeriod}/>
    <InvoiceSpendingReport month={month} months={query.data!.months} onSelect={selectPeriod}/>
+   <ContextAiPanel key={month.invoice_id} type="invoice" id={month.invoice_id} watchSource sourceVersion={JSON.stringify(month)}/>
    <h2 className="pt-2 text-lg font-semibold">Chi tiết sử dụng điện nước</h2>
    {highUsage(month)&&<div role="alert" className="rounded-card border border-status-error p-4"><strong>Mức dùng tăng cao — cần kiểm tra</strong><p className="mt-2 text-sm">Điện hoặc nước tăng từ 50% theo mức dùng/ngày của 3 kỳ trước. Kiểm tra chỉ số và nguyên nhân trước khi kết luận.</p></div>}
    <div className="grid gap-4 md:grid-cols-2"><MetricDetails title="Điện" unit="kWh" metric={month.electricity}/><MetricDetails title="Nước" unit="m³" metric={month.water}/></div>

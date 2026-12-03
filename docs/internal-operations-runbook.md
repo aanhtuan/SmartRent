@@ -15,10 +15,10 @@ Nguồn phạm vi: [kế hoạch đã duyệt](internal-operations-plan.md), [AP
 Runtime hiện hành dùng frontend5173/backend8080, database đang giữ, `data_mode=real`, `ai_enabled=true`. Cấu hình bí mật runtime nằm trong `.local/real-ai-runtime.json` mode0600, khóa không đưa vào frontend/Git. Sau khi backend đã dừng an toàn, khởi động lại bằng:
 
 ```sh
-python3 .local/start-real-ai.py
+python3 scripts/start-real-ai.py
 ```
 
-Launcher từ chối khởi động trùng khi8080 đang hoạt động. PID `.local/internal-backend.pid`, log `.local/logs/real-ai-runtime.log`, JAR `.local/runtime/smartrent-real-ai-backend.jar`. Kiểm tra health200, đăng nhập hai vai trò và `/api/runtime-capabilities` trả `data_mode:real,ai_enabled:true`. Hai cờ provider/approval phải cùng được cấu hình; không đổi database thật sang synthetic. Không bật seed hoặc thêm hồ sơ mẫu khi database trống. AI nằm trong hồ sơ hợp đồng/hóa đơn/sửa chữa; form báo sửa chữa có preview phân loại. Màn chat tổng quát cũ vẫn không được mở lại.
+Launcher từ chối khởi động trùng khi cổng backend đang hoạt động, build checkout hiện tại bằng Maven Wrapper offline rồi chạy `backend/target/smartrent-backend-0.0.1-SNAPSHOT.jar`. Build lỗi thì dừng; không dùng lại JAR cũ trong `.local/runtime/`. Cần JDK21 theo `JAVA_HOME` trong cấu hình local và Maven cache đã có dependencies. Lệnh package bỏ qua tests; chạy verification riêng trước nâng cấp và sao lưu database theo hướng dẫn bên dưới khi có migration mới. PID `.local/internal-backend.pid`, log `.local/logs/real-ai-runtime.log`. Kiểm tra health200, đăng nhập hai vai trò và `/api/runtime-capabilities` trả `data_mode:real,ai_enabled:true`. Hai cờ provider/approval phải cùng được cấu hình; không đổi database thật sang synthetic. Không bật seed hoặc thêm hồ sơ mẫu khi database trống. AI nằm trong hồ sơ hợp đồng/hóa đơn/sửa chữa; form báo sửa chữa có preview phân loại. Màn chat tổng quát cũ vẫn không được mở lại.
 
 Bằng chứng bật thật: [real-data-ai-enablement](ai-evidence/real-data-ai-enablement.md). Phần dưới là hướng dẫn và kết quả của giai đoạn trước, khi dữ liệu thật còn tắt AI.
 

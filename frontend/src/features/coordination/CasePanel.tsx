@@ -1,20 +1,21 @@
+import { ContextAiPanel } from '../contextual-ai/ContextAiPanel';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../shared/api/client';
 import { mediaApi } from '../../shared/api/mediaApi';
 import { useAuth } from '../../shared/context/AuthContext';
-import { Button, Input, Textarea, ImageUploader, Select } from '../../shared/components/ui';
+import { Button, Input, Textarea, ImageUploader } from '../../shared/components/ui';
 import { formatDateTime } from '../../shared/utils/format';
 export type CaseType = 'contract'|'invoice'|'maintenance_request';
 type Appointment={id:string;author_id:string;starts_at:string;ends_at:string;note:string;state:string};
 type Thread={revision:number;messages:{id:string;author_id:string;body:string;created_at:string}[];appointments:Appointment[]};
-type Preview={citations?:{kind:string;id:string;quote:string}[];state:string;facts:string;suggestion:string;model:string;source_version:string|number;context_is_partial:boolean};
+
 const states:Record<string,string>={PENDING:'Chờ bên kia phản hồi',ACCEPTED:'Đã thống nhất',DECLINED:'Đã từ chối',REPLACED:'Đã có đề xuất khác'};
-export function CasePanel({type,id}:{type:CaseType;id:string}){
- const {user}=useAuth(),q=useQueryClient();const [body,setBody]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[success,setSuccess]=useState(''),[page,setPage]=useState(1),[preview,setPreview]=useState<Preview|null>(null);
+export function CasePanel({type,id,sourceVersion=""}:{type:CaseType;id:string;sourceVersion?:string}){
+ const {user}=useAuth(),q=useQueryClient();const [body,setBody]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[success,setSuccess]=useState(''),[page,setPage]=useState(1);
  const messageKey=useRef(crypto.randomUUID()),appointmentKey=useRef(crypto.randomUUID());const base=`/api/cases/${type}/${id}`;
  const thread=useQuery({queryKey:['case',user?.id,type,id,page],queryFn:()=>apiClient<Thread>(base,{params:{page,page_size:50}}),refetchInterval:15000});
- const caps=useQuery({queryKey:['runtime-capabilities',user?.id],queryFn:()=>apiClient<{ai_enabled:boolean}>('/api/runtime-capabilities')});
+ const operations=useQuery({queryKey:['contract-operations',id,user?.id],queryFn:()=>apiClient(`/api/contracts/${id}/operations`),enabled:type==='contract',refetchInterval:15000});
  const mediaType=type==='maintenance_request'?'MAINTENANCE':type==='invoice'?'INVOICE':'CONTRACT';
  const media=useQuery({queryKey:['media',mediaType,id],queryFn:()=>mediaApi.list(mediaType,id)});
  async function refresh(){await Promise.all([q.invalidateQueries({queryKey:['case']}),q.invalidateQueries({queryKey:['work-inbox']})]);}
@@ -33,6 +34,6 @@ export function CasePanel({type,id}:{type:CaseType;id:string}){
  <div className="space-y-3"><h3 className="font-semibold">Lịch hẹn</h3>{thread.data.appointments.map(a=><div key={a.id} className="border-b border-border py-3 text-sm"><p className="font-medium">{formatDateTime(a.starts_at)} – {formatDateTime(a.ends_at)}</p><p className="mt-1 whitespace-pre-wrap break-words">{a.note}</p><p className="mt-1 text-ink-secondary">{states[a.state]??a.state}</p>{a.state==='PENDING'&&a.author_id!==user?.id&&<div className="mt-3 flex gap-3">{[['ACCEPTED','Đồng ý lịch'],['DECLINED','Từ chối lịch']].map(([state,label])=><Button key={state} size="sm" variant="outline" isLoading={busy} onClick={()=>run(()=>apiClient(base+`/appointments/${a.id}/response`,{method:'POST',body:JSON.stringify({state,revision:thread.data.revision})}),'Đã phản hồi lịch hẹn.')}>{label}</Button>)}</div>}</div>)}</div>
  <details><summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-primary">Đề xuất lịch mới hoặc lịch thay thế</summary><form className="mt-3 space-y-4" onSubmit={propose} onChange={()=>{appointmentKey.current=crypto.randomUUID();}}><div className="grid gap-4 sm:grid-cols-2"><Input label="Bắt đầu" type="datetime-local" name="start" required/><Input label="Kết thúc" type="datetime-local" name="end" required/></div><Input label="Nội dung và địa điểm hẹn" name="note" maxLength={1000} required/><Button type="submit" variant="outline" isLoading={busy}>Gửi lịch đề xuất</Button></form></details>
  </>}
- {caps.data?.ai_enabled&&<details><summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">Trợ lý AI trên hồ sơ</summary><p className="my-3 text-sm text-ink-secondary">Gợi ý chỉ hiển thị cho bạn. Kiểm tra nội dung trước khi gửi.</p><form className="space-y-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void run(async()=>setPreview(await apiClient<Preview>(base+'/ai-preview',{method:'POST',body:JSON.stringify({purpose:f.get('purpose'),question:f.get('question')})})),'Đã lấy kết quả trợ lý.');}}><Select label="Cần hỗ trợ" name="purpose" options={[{value:'EXPLAIN',label:'Giải thích hồ sơ'},{value:'SUMMARY',label:'Tóm tắt tình hình'},{value:'DRAFT_REPLY',label:'Soạn phản hồi đề xuất'}]}/><Textarea label="Câu hỏi cho trợ lý" name="question" required maxLength={2000} defaultValue="Tóm tắt hồ sơ và hướng dẫn bước tiếp theo."/><Button type="submit" variant="outline" isLoading={busy}>Xem gợi ý AI</Button></form>{preview&&<div className="mt-4 space-y-3 text-sm"><p className="whitespace-pre-wrap">{preview.facts}</p>{preview.state==='AVAILABLE'?<><p className="whitespace-pre-wrap">{preview.suggestion}</p>{preview.citations?.map((c,i)=><blockquote key={i} className="border-l-2 border-primary pl-3"><span className="text-xs text-ink-secondary">{c.kind==='conversation'?'Trích trao đổi gốc; nội dung do người gửi cung cấp':'Trích điều khoản hợp đồng gốc'}</span><p className="whitespace-pre-wrap">{c.quote}</p></blockquote>)}<Button variant="outline" onClick={()=>{setBody(preview.suggestion);messageKey.current=crypto.randomUUID();}}>Đưa gợi ý vào ô soạn để kiểm tra</Button></>:<p role="status">AI chưa trả được gợi ý hợp lệ. Bạn vẫn có thể trao đổi và xử lý thủ công.</p>}<p className="text-xs text-ink-secondary">Nguồn: hồ sơ hiện tại · phiên bản {preview.source_version} · {preview.model}. Hội thoại chỉ gồm các trao đổi gần nhất.</p></div>}</details>}
+ <ContextAiPanel key={`${user?.id}:${type}:${id}`} type={type} id={id} sourceVersion={JSON.stringify([sourceVersion,thread.data,operations.data])} onDraft={draft=>{setBody(previous=>previous?previous+'\n\n'+draft:draft);messageKey.current=crypto.randomUUID();}}/>
  </section>;
 }

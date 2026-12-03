@@ -19,3 +19,16 @@ Acceptance: role/ownership isolation, retry idempotency and stale-version confli
 ## Approved tenant utility insights task — 29/11/2026
 
 The owner approved and requested implementation of tenant personal utility analysis: same-contract issued-bill history, 50% increase over the prior three valid periods' weighted daily consumption, durable in-app alert on invoice issue, and Gemini explanation only after a tenant click. Unknown/partial measurement periods do not produce invented comparisons; rate changes and financial adjustments are distinguished from consumption. No personal budget or automatic financial/maintenance action is added. See the [additive API contract](../design/api/tenant-utility-insights-api.md) and [actual implementation/verification evidence](ai-evidence/tenant-utility-insights.md). The new task does not expand publication/deployment authorization; the live-provider quality gate remains open after HTTP503 on its synthetic smoke call.
+
+## Approved contextual AI implementation — 3 December 2026
+
+The owner explicitly approved implementation of the four-stage contextual AI plan:
+whole-invoice explanation, maintenance assistance, landlord work summaries, and
+contract/renewal/checkout explanation. Entry points stay on the respective screens;
+editable drafts require an explicit copy and existing send action. Financial facts
+come from the current invoice ledger and authorized backend use cases. No general
+chat, provider/model switch, image analysis, migration or automatic business action
+is included. The additive API is documented in
+[internal operations API](../design/api/internal-operations-api.md#contextual-ai-revision--owner-approved-plan-3-december-2026).
+Implementation does not itself close the live Gemini quality gate or grant
+push/merge/deployment authorization; see [actual evidence](ai-evidence/contextual-ai.md).

@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Owner-supplied receiving QR, scoped to an invoice; never records a payment. */
+/** Invoice-scoped receiving instructions with locally generated VietQR; never records payment. */
 @Service
 @Profile("!foundation-test")
 public class InvoicePaymentQrService {
@@ -32,9 +32,10 @@ public class InvoicePaymentQrService {
   }
 
   public record Qr(UUID id, String fileName, Instant createdAt) {}
-  public record View(Qr qr) {}
+  public record TransferQr(String imageDataUrl, long amount, String reference, long invoiceRevision) {}
+  public record View(Qr qr, String status, TransferQr transferQr) {}
 
-  @Transactional(readOnly = true)
+  @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
   public View view(Actor actor, UUID invoiceId) {
     var invoice = invoices.view(invoiceId, actor);
     UUID owner = contracts.owner((UUID) invoice.get("contract_id"));
@@ -45,10 +46,24 @@ public class InvoicePaymentQrService {
             .thenComparing(file -> file.id))
         .map(file -> new Qr(file.id, "Mã QR nhận tiền của chủ trọ", file.createdAt))
         .orElse(null);
-    return new View(qr);
+    if (qr == null) return new View(null, "NONE", null);
+    long amount = ((Number) invoice.get("outstanding")).longValue();
+    if (!"ISSUED".equals(invoice.get("issue_state")) || amount <= 0) {
+      return new View(qr, "NOT_PAYABLE", null);
+    }
+    byte[] original = media.getFileContent(qr.id(), actor);
+    try {
+      String payload = InvoiceQrCodec.transfer(
+          InvoiceQrCodec.decode(original), amount, invoiceId);
+      return new View(qr, "READY", new TransferQr(InvoiceQrCodec.image(payload), amount,
+          InvoiceQrCodec.reference(invoiceId), ((Number) invoice.get("revision")).longValue()));
+    } catch (Exception unsupported) {
+      // Unreadable/non-NAPAS images retain the original manual instructions; no guessing.
+      return new View(qr, "MANUAL", null);
+    }
   }
 
-  @Transactional
+  @Transactional(isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
   public View upload(Actor actor, UUID invoiceId, String contentType, byte[] bytes) {
     actor.requireLandlord();
     invoices.view(invoiceId, actor);

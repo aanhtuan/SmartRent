@@ -62,6 +62,7 @@
 ## Approval and handoff
 
 - Work on an authorized task branch based on the agreed main revision. Do not switch away from unrelated uncommitted work without preserving it.
+- Name branches by task using `feat/<task-slug>`, `fix/<task-slug>`, `chore/<task-slug>` or `docs/<task-slug>`. Do not use agent or provider prefixes such as `codex/`.
 - Destructive Git/data operations, production migrations, credential/access-policy changes, remote skill installation, and push/merge/deploy require explicit authorization covering the action. Routine implementation within already approved scope does not require repeated permission.
 - Do not bypass sandbox, approval or CLI skill-consent controls. These instructions do not enforce filesystem permissions or GitHub branch protection.
 - Follow Specify → Plan → Implement → Test → Review → Merge. Before a Codex/Gemini handoff, record branch/base SHA, task/AC, diff, checks, unresolved decisions and authorization scope. Only one agent writes a checkout at a time; review does not grant merge permission.

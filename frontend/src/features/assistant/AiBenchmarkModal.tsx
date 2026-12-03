@@ -1,3 +1,4 @@
+import { AiContent, AiList } from '../contextual-ai/AiContent';
 import React, { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { assistantApi } from '../../shared/api/assistantApi';
@@ -267,9 +268,9 @@ export const AiBenchmarkModal: React.FC<AiBenchmarkModalProps> = ({ isOpen, onCl
               {evalMutation.data.classification.summary && (
                 <div className="text-xs">
                   <span className="text-ink-secondary block text-[10px] uppercase">Tóm lược AI:</span>
-                  <p className="text-ink font-medium bg-surface-subtle p-2 rounded-control mt-0.5">
-                    {evalMutation.data.classification.summary}
-                  </p>
+                  <div className="text-ink bg-surface-subtle p-3 rounded-control mt-1">
+                    <AiContent text={evalMutation.data.classification.summary}/>
+                  </div>
                 </div>
               )}
 
@@ -279,11 +280,8 @@ export const AiBenchmarkModal: React.FC<AiBenchmarkModalProps> = ({ isOpen, onCl
                     <HelpCircle className="w-3.5 h-3.5" />
                     <span>Cần bổ sung thông tin:</span>
                   </div>
-                  <ul className="list-disc list-inside space-y-0.5 pl-1 text-[11px]">
-                    {evalMutation.data.classification.missing_information.map((q, idx) => (
-                      <li key={idx}>{q}</li>
-                    ))}
-                  </ul>
+                  <AiList items={evalMutation.data.classification.missing_information}/>
+
                 </div>
               )}
             </div>

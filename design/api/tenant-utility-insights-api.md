@@ -27,4 +27,19 @@ The Assistant sends only numeric metric snapshots, policy and authorized period 
 
 Dashboard summary and `/tenant/utility-insights` show quantities, money and comparison status. Electricity, water and combined utility costs have separate charts; rent and other fees remain separate. Account-scoped queries clear with existing logout handling and invalidate on invoice SSE events. AI runs only on an explicit click, and suggestions reset when period/contract/source facts change. Loading, empty, access/error and insufficient-history states are explicit.
 
+Owner-approved presentation update, 3 December 2026: the page also shows a monthly
+invoice report modeled on the owner's reference image. The owner selected the
+whole invoice: rent, electricity, water and other fees. Existing ledger amounts
+feed the total, category doughnut and six-month column chart; these are billed
+costs, not confirmed payments. Month navigation and chart columns select the same
+authorized period and clear previous AI advice. Cost change compares only the
+immediately preceding calendar month's issued invoice, separately from the
+three-period consumption alert. Missing or non-positive previous totals have no
+percentage comparison. Missing months have no invented zero amounts. The six-month
+window ends at the latest issued period available in the response, and its total
+labels how many months actually have invoices. Negative adjustments remain in
+amounts and totals; negative categories or inconsistent totals suppress doughnut
+shares rather than manufacture a distribution. The original consumption charts,
+data-quality messages and explicit AI/manual fallback remain below the report.
+
 Notification links resolve the authorized invoice before selecting its contract/period. Voided or unavailable periods show no invented statistics. Maintenance links pass an editable draft, validate its room against the caller's active contracts, and require the existing explicit submit action. Static checks remain available during provider failure; users should contact their landlord for further inspection rather than attempt electrical repairs.

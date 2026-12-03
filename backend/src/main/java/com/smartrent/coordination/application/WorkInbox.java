@@ -5,6 +5,7 @@ import com.smartrent.identity.application.Actor;
 import com.smartrent.maintenance.application.MaintenanceQueries;
 import com.smartrent.payment.application.InvoiceService;
 import com.smartrent.shared.api.*;
+import com.smartrent.shared.application.CommandDigest;
 import java.time.*;
 import java.util.*;
 import java.util.function.IntFunction;
@@ -74,8 +75,7 @@ public class WorkInbox {
             "/cases/" + type + "/" + id));
   }
 
-  public Map<String, Object> list(Actor a, int page, int size) {
-    int offset = PageResponse.offset(page, size);
+  public List<Item> snapshot(Actor a) {
     var result = new ArrayList<Item>();
     String role = a.landlord() ? "LANDLORD" : "TENANT";
     LocalDate today = LocalDate.now(clock);
@@ -216,8 +216,14 @@ public class WorkInbox {
           today,
           role);
     result.sort(Comparator.comparing(Item::dueDate).thenComparing(Item::key));
+    return List.copyOf(result);
+  }
+
+  public Map<String,Object> list(Actor a, int page, int size) {
+    int offset = PageResponse.offset(page, size);
+    var result = snapshot(a);
     int from = Math.min(offset, result.size()), to = Math.min(from + size, result.size());
-    return Map.of(
-        "items", result.subList(from, to), "page", page, "page_size", size, "total", result.size());
+    return Map.of("items",result.subList(from,to),"page",page,"page_size",size,"total",result.size(),
+        "source_version",CommandDigest.of(result.toString()));
   }
 }

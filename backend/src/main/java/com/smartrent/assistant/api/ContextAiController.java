@@ -38,4 +38,9 @@ public class ContextAiController {
   Object preview(@PathVariable String type, @PathVariable UUID id, @RequestBody Body b) {
     return ai.preview(Actor.current(), type, id, b.purpose(), b.question());
   }
+
+  @GetMapping("/api/cases/{type}/{id}/ai-source")
+  Object source(@PathVariable String type, @PathVariable UUID id) {
+    return ai.sourceVersion(Actor.current(), type, id);
+  }
 }

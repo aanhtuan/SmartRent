@@ -17,6 +17,8 @@ public class UtilityInsightAssistant {
   private final UtilityInsightsService insights;
   private final AiGateway gateway;
   private final ObjectMapper json;
+  @org.springframework.beans.factory.annotation.Autowired
+  private com.smartrent.payment.application.InvoiceInsightFacts invoiceFacts;
   public UtilityInsightAssistant(UtilityInsightsService insights,AiGateway gateway,ObjectMapper json) {
     this.insights=insights;this.gateway=gateway;this.json=json;
   }
@@ -28,8 +30,10 @@ public class UtilityInsightAssistant {
     if(selected.electricity().baselineDailyAverage()!=null || selected.water().baselineDailyAverage()!=null)
       for(int i=1;i<=3;i++) sourcePeriods.add(period.minusMonths(i).toString());
     try {
-      var context=json.writeValueAsString(Map.of("selected_period",period,"evidence_periods",sourcePeriods,
+      var source = new LinkedHashMap<String,Object>(Map.of("selected_period",period,"evidence_periods",sourcePeriods,
           "electricity",selected.electricity(),"water",selected.water(),"invoice_adjusted",selected.adjusted(),"threshold_percent",50));
+      if(invoiceFacts != null) source.put("invoice", invoiceFacts.snapshot(actor, selected.invoiceId()));
+      var context = json.writeValueAsString(source);
       var advice=gateway.utilityAdvice(actor.id(),context,sourcePeriods,period.toString());
       boolean incomplete=java.util.stream.Stream.of(selected.electricity(),selected.water())
           .anyMatch(m->!Set.of("NORMAL","HIGH_USAGE","ZERO_BASELINE").contains(m.status()));

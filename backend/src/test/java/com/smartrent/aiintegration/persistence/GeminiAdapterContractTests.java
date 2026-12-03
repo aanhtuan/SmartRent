@@ -164,7 +164,18 @@ class GeminiAdapterContractTests {
   void validatesGroundedAdviceAndRejectsUnstructuredFinancialClaims() throws Exception {
     frame(
         "{\"intent\":\"REVIEW_INVOICE\",\"message_ids\":[],\"contract_quotes\":[],\"requires_more_information\":false}");
-    assertThat(adapter.advice("Giải thích hóa đơn", "{}").intent()).isEqualTo("REVIEW_INVOICE");
+    var valid = new LinkedHashMap<String,Object>();
+    valid.put("intent","REVIEW_INVOICE");valid.put("message_ids",List.of());valid.put("contract_quotes",List.of());
+    valid.put("requires_more_information",false);valid.put("summary","Đối chiếu {{fact:invoice.total}}.");
+    valid.put("draft_reply","Xin làm rõ khoản phí.");valid.put("missing_information",List.of());
+    valid.put("next_steps",List.of("Mở hồ sơ gốc."));valid.put("fact_ids",List.of("invoice.total"));
+    frame(json.writeValueAsString(valid));
+    assertThat(adapter.advice("Giải thích hóa đơn", "{}").summary()).contains("{{fact:invoice.total}}");
+    var sent = json.readTree(requestBody);
+    assertThat(sent.has("tools")).isFalse();
+    assertThat(sent.path("generationConfig").path("responseJsonSchema").path("required").size()).isEqualTo(9);
+    valid.put("execute",true);frame(json.writeValueAsString(valid));
+    assertThatThrownBy(() -> adapter.advice("Giải thích", "{}")).isInstanceOf(AiInvalid.class);
     frame(
         "{\"intent\":\"CONFIRM_PAYMENT\",\"message_ids\":[],\"contract_quotes\":[],\"requires_more_information\":false}");
     assertThatThrownBy(() -> adapter.advice("Xác nhận tiền", "{}")).isInstanceOf(AiInvalid.class);

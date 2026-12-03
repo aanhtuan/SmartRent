@@ -17,7 +17,7 @@ Companion to [approved plan](../../docs/internal-operations-plan.md) and existin
 
 Messages return `id,author_id,body,created_at`, newest first. The UI requests older pages; storage retains history. Appointment display is the latest 100 entries. Existing `/api/media` APIs now authorize and attach images to each of these source types; `/api/media/{id}/content` checks the same relationship. Provider context excludes image bytes and credentials. Notifications link back to the source case.
 
-`GET /api/work-inbox?page=1&page_size=20` returns `items,page,page_size,total`. Each item has `key,source_type,source_id,title,next_actor,due_date,url`; entries are calculated from authorized business state, pending proofs, renewal/checkout, appointments and unread threads. AI does not create this list. Internal traversal is bounded at 100,000 resources per type and reports `INBOX_LIMIT` rather than silently truncating.
+`GET /api/work-inbox?page=1&page_size=20` returns `items,page,page_size,total,source_version`. The source version covers the whole scoped snapshot, including items outside the current page, so a change invalidates any existing AI summary. Each item has `key,source_type,source_id,title,next_actor,due_date,url`; entries are calculated from authorized business state, pending proofs, renewal/checkout, appointments and unread threads. AI does not create this list. Internal traversal is bounded at 100,000 resources per type and reports `INBOX_LIMIT` rather than silently truncating.
 
 ## Maintenance confirmation
 
@@ -65,3 +65,94 @@ Invoice view exposes adjustment/refund history and item balances. Same key/conte
 Preview returns `state` (`AVAILABLE/UNAVAILABLE/INVALID/RATE_LIMITED`), `facts,suggestion,citations,source_type,source_id,source_version,context_is_partial,model,prompt_version,expires_at`. Model fixed to `gemma-4-26b-a4b-it`, REST v1beta; case prompt `case-v2`, classification `maintenance-v2`. Source version is a digest of the source and current conversation/context, not a business-write capability.
 
 Backend creates financial facts and contract comparisons from authorized records. AI selects a validated reply intent, existing message IDs and verbatim source clauses. Quotes are marked `verified_financial_fact:false`: a party's statement is not a confirmed receipt. User reviews and explicitly copies/sends any proposal. Current context is the source plus latest 50 messages, explicitly partial. Provider call runs outside database transactions, with 10s deadline, zero automatic retries; 429 causes a 60s local cooldown. No model/provider/paid fallback. Manual inputs and all ordinary business routes remain usable when provider is unavailable.
+
+## Contextual AI revision — owner-approved plan, 3 December 2026
+
+This revision implements invoice → maintenance → landlord inbox → contract assistance.
+It supersedes the intent-only `case-v2` presentation above. General chat remains retired.
+No billing, maintenance, contract state machine or write permission changes are introduced.
+
+### Case preview additions
+
+`POST /api/cases/{type}/{id}/ai-preview` keeps the existing request (`purpose`,
+`question`) and response fields. Additive fields are:
+
+- `summary`: rendered explanation; empty for invalid/unavailable output.
+- `missing_information`, `next_steps`: bounded lists (up to five).
+- `requires_more_information`: includes backend-known missing prior invoice data.
+- `fact_items`: server-owned `{id,label,value,source_type,source_id,url}` records.
+  Values are display strings, not a replacement financial ledger.
+
+The selected invoice's ledger is the financial source for both roles. Rent, utility
+and other item groups, immutable adjustments, net collected amount, outstanding
+amount and refund due are distinct. An issued invoice in the immediately previous
+calendar month of the same contract is the only cost comparison. Missing months are
+not skipped; a non-positive prior total has no percentage. Consumption and meter
+rates retain their existing eligibility and three-period alert rules. The public
+utility API remains tenant-only; case analysis separately authorizes either party.
+Invoice facts are shared with the existing utility advice context.
+Case context additionally includes exact preceding-month electricity/water metrics
+when an issued invoice exists for that calendar month. Backend-calculated quantity,
+unit-rate and measurement-day differences are separate from the existing daily-use
+change against the three-period alert baseline. A missing month is never replaced
+with an older one; missing measurement lengths have no fabricated difference.
+
+Provider schema `contextual-v3` adds `summary,draft_reply,missing_information,
+next_steps,fact_ids` to the prior intent/citation selection. Financial values and
+other structured facts use `{{fact:authorized_id}}` references. The server renders
+values, rejects unknown references, malformed placeholders, raw numeric/currency
+claims, unsolicited contact links and confirmation language. Exact contract quotes
+must occur in an authorized source, including an individually authorized successor;
+redaction-marker quotes are rejected. A checked reference does not automatically
+prove the surrounding generated prose is semantically correct: it remains AI advice
+and is subject to the live quality/review gate.
+
+Source links are generated by the server; prior-month facts point to the prior
+invoice. User discussion is explicitly unverified and cannot establish payment.
+Receipts, proofs, transaction references and raw invoice descriptions do not enter
+the provider context. Maintenance includes its authorized status history and next
+responding party; original descriptions remain unchanged. Contract operations expose
+proposal/consent/application facts separately, without assuming a transfer occurred.
+Renewal comparisons include backend-calculated `rent_change`, `deposit_change`,
+`previous_duration_days`, `successor_duration_days` and `duration_change_days`.
+Durations count both start and end calendar dates. A difference is omitted when
+either input is missing; it is never guessed or calculated by the model.
+
+Existing preview states and error envelope remain. TTL is ten minutes. Ordinary
+writes are performed only by their current APIs after explicit user action.
+
+`GET /api/cases/{type}/{id}/ai-source` returns only `{source_version}` after the
+same authorization/context construction as preview. It performs no provider call
+and consumes no AI quota. The digest includes related preceding invoices, meter
+facts, successor contract terms and operation state, not just the visible record.
+The panel polls it every fifteen seconds; a changed digest or failed source read
+invalidates the current result. AI controls wait for the initial source read.
+
+### Landlord work summary
+
+`POST /api/work-inbox/ai-preview` accepts `{}` only. JWT and LANDLORD are required;
+tenants receive 403 and anonymous callers 401. The same `WorkInbox.snapshot` supplies
+both the list and the AI context. It returns:
+
+`state,summary,missing_information,next_steps,items,total,analyzed,counts,
+context_is_partial,source_version,model,prompt_version,expires_at`.
+
+`items` preserves the first twenty entries ordered by tracking date and key. `total`
+and `counts` describe the whole authorized snapshot, not the current UI page. Groups
+are `invoice,contract,maintenance_request,coordination`; appointment/exchange entries
+belong to coordination. `context_is_partial` is true above twenty items. Tracking
+dates do not become new financial deadlines. An empty inbox needs no provider call.
+The model cannot create work, change ordering or supply navigation URLs.
+
+### Frontend lifecycle
+
+AI runs only on a click. Preview results are memory-only, tied to account, source,
+source updates and question. Source polling/invalidation and input changes clear the
+result; late responses are aborted/discarded and ten-minute expiry removes copy
+controls. Invoice analysis in the monthly report also observes ledger and discussion
+updates. HTTP/state rate limits cause a one-minute local cooldown without retry.
+
+Copying a case draft appends it to the current editor, preserving existing text;
+it does not send a message. Submission remains the explicit existing message action.
+Maintenance classification remains opt-in and retains its separate apply/submit
+steps, maximum five questions, stale-response guard and original description.

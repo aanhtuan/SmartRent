@@ -43,6 +43,10 @@ public class UtilityInsightsService {
     if(actor.landlord()) throw new ApiFailure(403,"FORBIDDEN","Chỉ người thuê xem thống kê cá nhân.");
     return load(actor,contract,months,null);
   }
+  @Transactional(readOnly=true)
+  public Insights caseInsights(Actor actor, UUID contract, LocalDate period) {
+    return load(actor, contract, 2, period);
+  }
   private Insights load(Actor actor,UUID contract,int months,LocalDate through) {
     if(months<1 || months>12) throw ApiFailure.invalid();
     var c=contracts.visible(contract,actor);

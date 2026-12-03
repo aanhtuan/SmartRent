@@ -56,3 +56,95 @@ The normal running retained-data backend was not restarted and V30 was not appli
 ## Publication authorization
 
 After the implementation checks above, the owner explicitly authorized pushing and merging into `main`: “giờ cứ push rồi merge dô main trước rồi tính tiếp”. The publication includes the preserved Java warning cleanup and this feature. Deployment, production migration and credential changes remain outside scope. The fresh pre-publication fetch confirmed `origin/main` at the recorded base; Git whitespace and publication-path credential-signature scans passed. GitHub PR and merge results are recorded in the task handoff.
+
+## Local runtime repair — 3 December 2026
+
+Task: fix the tenant statistics load failure shown in the owner's screenshot.
+Branch `fix/utility-insights-runtime`, base `0d36ccb2c43d6c425ee6bd3c3e44b414d491569a`.
+The existing untracked Gemini availability report was preserved.
+
+The frontend and source included the feature, but the local launcher still ran
+the 17 November `.local/runtime/smartrent-real-ai-backend.jar`. Inspection of that
+archive found neither UtilityInsightsController nor V30. Authenticated requests
+for two tenants' own contracts returned HTTP 404. This was a stale runtime, not a
+permission or provider failure.
+
+Added `scripts/start-real-ai.py`: reject an occupied backend port, package the
+current checkout offline with its configured JDK21, fail on build error, then run
+the resulting target JAR with the existing private runtime configuration. The
+ignored old launcher now delegates to it; the runbook uses the tracked launcher.
+The old runtime JAR remains available. No credentials, model, seed settings or
+business rules were changed.
+
+Verification on this revision:
+
+- `JAVA_HOME=/usr/lib/jvm/java-21-temurin-jdk ./mvnw -o verify`: PASS, 197 tests,
+  195 passed and 2 explicit provider checks skipped; no failures/errors.
+- `npm run test:run -- src/tests/unit/utility-insights.test.tsx`: PASS, 6 tests.
+- `python3 -m py_compile scripts/start-real-ai.py`: PASS. Both launcher entry
+  points refuse to start while the backend port is occupied. The tracked launcher
+  successfully packaged and started the current backend.
+- Retained local runtime: health 200; three own-contract statistics reads 200,
+  including empty issued history; anonymous 401, other tenant 404, landlord 403,
+  invalid month limit 400. Real data mode and enabled AI configuration preserved.
+- Browser: signed in with the affected local tenant and opened statistics through
+  navigation; the month selector, electricity/water values and all three charts
+  rendered. No provider call was made. Live AI quality was not retested.
+- Local Flyway advanced V29 to V30. Counts before and after remained 5 users,
+  5 contracts, 3 invoices and 81 notifications; no business records were added.
+- Operational exception: the maintenance command waited for the old PID to
+  disappear, but it was a zombie after graceful shutdown. Its backup step stopped,
+  while the following shell command still started the new backend. Consequently
+  the verified database backup was taken **after** V30, not before it. This was
+  disclosed to the owner. The post-upgrade dump in ignored `.local/backups/` was
+  checked with `pg_restore --list` and SHA-256. V30 only expands the allowed
+  notification types; prior migrations were not edited.
+
+The owner requested the fix; final human code review is pending. No commit, push,
+merge or production deployment was performed in this repair.
+
+## Invoice report presentation — 3 December 2026
+
+The owner supplied a mobile bill-report reference and explicitly selected the
+whole invoice (rent, electricity, water, other fees). This follow-up keeps the
+runtime-repair branch/base and preserves its existing changes and untracked report.
+The frontend now adds month navigation, a billed-cost summary, exact previous-month
+comparison, four-category doughnut/legend, and six-month selectable column chart.
+The API contract records the presentation update; endpoints, backend policies,
+database, dependencies and AI provider configuration were unchanged in this step.
+
+Refinement and review: missing calendar months remain unknown; the six-month total
+reports invoice coverage; zero/negative previous totals have no fabricated percent;
+negative adjustments remain in amounts and totals and suppress invalid shares.
+The UI distinguishes billed amounts from received payments and cost changes from
+consumption alerts. The old consumption views, maintenance navigation and explicit
+AI fallback remain. A duplicate accessible label found by the existing tests was
+corrected; currency assertions normalize non-breaking spaces in formatted VND.
+
+Fresh checks on the final UI revision:
+
+- `npm run build`: PASS, including TypeScript. The report stays in the existing
+  lazy utility-page chunk; no chart library or other dependency was added.
+- `npm run test:run`: PASS, 71 tests across 20 files. Six new financial-display
+  tests cover four-category totals, exact previous-month comparison, missing
+  periods, zero baseline, negative category adjustment, six-calendar-month scope,
+  chart selection and year-boundary navigation. Existing six utility tests pass,
+  including advice reset, no automatic provider call and manual fallback.
+- `npm run lint`: PASS with 0 errors and the existing MeterReadingModal hook
+  dependency warning. `git diff --check`: PASS. Impeccable detector: no findings.
+- Live browser on the affected tenant: four categories and the only existing
+  issued month render; opening monthly detail shows missing months explicitly;
+  clicking the available chart column updates the selected period in the URL.
+  Mobile and desktop layouts were inspected, main content had no horizontal
+  overflow, and captured browser error logs were empty. Temporary viewport changes
+  were reset. Screenshot is local-only at `/tmp/smartrent-invoice-report-desktop.png`.
+- Browser limitations: retained data has only one issued period, so switching
+  between different issued months is verified by deterministic component tests;
+  no retained history was fabricated. Dedicated Playwright CLI E2E and backend
+  suites were not rerun for this frontend-only change. No live provider call.
+
+Context: owner's image and existing authorized monthly API. Prompt: match that
+report structure using all invoice categories. Output: the report component,
+page integration, six tests and contract update. Human review: owner confirmed
+category scope; final visual/code acceptance remains pending. No commit/push,
+merge or production deployment was performed.

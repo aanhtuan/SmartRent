@@ -337,7 +337,7 @@ export const TenantMaintenance: React.FC = () => {
             <div className="grid gap-4 sm:grid-cols-2"><Select label="Loại vấn đề" value={category} onChange={e=>setCategory(e.target.value as MaintenanceCategory)} options={Object.entries(maintenanceCategoryMap).map(([value,label])=>({value,label}))}/><Select label="Mức độ ưu tiên" value={priority} onChange={e=>setPriority(e.target.value as MaintenancePriority)} options={Object.entries(maintenancePriorityMap).map(([value,state])=>({value,label:state.label}))}/></div>
             {caps.data?.ai_enabled && (
               <section aria-label="AI hỗ trợ báo sự cố" className="space-y-3 rounded-control border border-primary/20 bg-primary-soft/20 p-4">
-                <h3 className="flex items-center gap-2 font-semibold text-ink"><Sparkles className="h-4 w-4 text-primary" />AI hỗ trợ báo sự cố</h3>
+                <h3 className="flex items-center gap-2 font-semibold text-primary"><Sparkles className="h-4 w-4 text-primary" />AI hỗ trợ báo sự cố</h3>
                 <p className="text-sm text-ink-secondary">Từ mô tả của bạn, AI gợi ý loại sự cố, mức độ ưu tiên, tóm tắt và hỏi thêm thông tin còn thiếu để chủ trọ dễ xử lý.</p>
                 <Button type="button" variant="outline" isLoading={previewBusy} disabled={!description.trim() || !roomReady} onClick={async () => {
                   const generation = ++previewGeneration.current, scope = previewScope;

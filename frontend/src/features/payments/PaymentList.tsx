@@ -214,7 +214,7 @@ export const PaymentList: React.FC = () => {
             }}
             className={`px-3.5 py-1.5 rounded-control text-xs font-semibold whitespace-nowrap transition-colors ${
               statusFilter === tab.value
-                ? 'bg-primary text-white shadow-sm'
+                ? 'bg-primary-action text-primary-on-action shadow-sm'
                 : 'bg-surface border border-border text-ink-secondary hover:text-ink hover:bg-surface-subtle'
             }`}
           >

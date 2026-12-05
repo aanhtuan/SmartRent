@@ -58,8 +58,8 @@ export const LoginPage: React.FC = () => {
     <div className="min-h-screen bg-background flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center mb-8">
         {/* Brand Icon */}
-        <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary text-white shadow-card mb-4">
-          <Building2 className="w-8 h-8 text-accent-soft" />
+        <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary-action text-primary-on-action shadow-card mb-4">
+          <Building2 className="w-8 h-8 text-current" />
         </div>
         <h2 className="text-3xl font-bold tracking-tight text-ink">SmartRent</h2>
         <p className="mt-2 text-sm text-ink-secondary">

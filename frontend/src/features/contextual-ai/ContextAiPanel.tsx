@@ -40,7 +40,7 @@ export function ContextAiPanel({ type, id, sourceVersion, onDraft }: {
   const disabled = sourceUnavailable || preview.busy || preview.coolingDown;
   return <section aria-label="Trợ lý AI theo hồ sơ" className="min-w-0 space-y-5 rounded-card border border-border bg-surface p-4 sm:p-6">
     <header className="space-y-2">
-      <h2 className="text-lg font-semibold text-ink">Trợ lý AI trên hồ sơ</h2>
+      <h2 className="text-lg font-semibold text-primary">Trợ lý AI trên hồ sơ</h2>
       <p className="max-w-prose text-sm leading-6 text-ink-secondary">Giải thích thông tin và soạn phản hồi từ hồ sơ bạn được quyền xem. Bạn kiểm tra kết quả trước khi sử dụng.</p>
     </header>
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label="Chọn nội dung AI hỗ trợ">

@@ -7,9 +7,9 @@
   body { @apply bg-background text-ink antialiased font-sans; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
   h1, h2, h3 { text-wrap: balance; }
   button, input, select, textarea, summary { -webkit-tap-highlight-color: transparent; }
-  :focus-visible { outline: 2px solid #26766D; outline-offset: 3px; }
-  input, textarea { caret-color: #26766D; }
-  ::selection { background: #DDEFE9; color: #164F48; }
+  :focus-visible { outline: 2px solid theme('colors.primary.DEFAULT'); outline-offset: 3px; }
+  input, textarea { caret-color: theme('colors.primary.DEFAULT'); }
+  ::selection { background: theme('colors.primary.soft'); color: theme('colors.primary.dark'); }
   table { font-variant-numeric: tabular-nums; }
   summary { cursor: pointer; }
   @media (prefers-reduced-motion: reduce) {

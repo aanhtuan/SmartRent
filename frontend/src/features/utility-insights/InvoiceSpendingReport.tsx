@@ -51,10 +51,10 @@ function MonthlySpending({ month, months }: { month: UtilityMonth; months: Utili
   const previousTotal = previous ? Number(previous.total_amount) : null;
   const change = previousTotal !== null && previousTotal > 0 && total >= 0 ? (total - previousTotal) / previousTotal * 100 : null;
   const categories = [
-    { label: 'Tiền phòng', amount: Number(month.rent_amount), color: '#26766D', icon: House },
-    { label: 'Tiền điện', amount: Number(month.electricity.amount), color: '#B77928', icon: Zap },
-    { label: 'Tiền nước', amount: Number(month.water.amount), color: '#367EB2', icon: Droplets },
-    { label: 'Phí khác', amount: Number(month.fixed_fees_amount), color: '#8B6CA8', icon: Wallet },
+    { label: 'Tiền phòng', amount: Number(month.rent_amount), color: '#A50064', icon: House },
+    { label: 'Tiền điện', amount: Number(month.electricity.amount), color: '#E24F2D', icon: Zap },
+    { label: 'Tiền nước', amount: Number(month.water.amount), color: '#1C66BB', icon: Droplets },
+    { label: 'Phí khác', amount: Number(month.fixed_fees_amount), color: '#7759D2', icon: Wallet },
   ];
   const sum = categories.reduce((amount, category) => amount + category.amount, 0);
   const canShowShares = total > 0 && categories.every(category => category.amount >= 0) && Math.abs(sum - total) < 1;
@@ -83,7 +83,7 @@ function MonthlySpending({ month, months }: { month: UtilityMonth; months: Utili
 
       <figure className="mx-auto my-6 w-56 sm:w-60" aria-label="Phân bổ chi phí hóa đơn">
         <svg viewBox="0 0 224 224" role="img" aria-label={canShowShares ? 'Tỷ trọng tiền phòng, điện, nước và phí khác' : 'Chưa thể tính tỷ trọng chi phí'}>
-          <circle cx="112" cy="112" r={radius} fill="none" stroke="#E5ECE8" strokeWidth="28" />
+          <circle cx="112" cy="112" r={radius} fill="none" className="stroke-border" strokeWidth="28" />
           {canShowShares && categories.filter(category => category.amount > 0).map(category => {
             const share = category.amount / total;
             const offset = -cumulativeShare * circumference;
@@ -93,8 +93,8 @@ function MonthlySpending({ month, months }: { month: UtilityMonth; months: Utili
               <title>{category.label}: {formatVND(category.amount)} · {percent(share * 100)}%</title>
             </circle>;
           })}
-          <text x="112" y="106" textAnchor="middle" fill="#52645E" fontSize="12">{canShowShares ? 'Tổng tỷ trọng' : 'Tổng hóa đơn'}</text>
-          <text x="112" y="131" textAnchor="middle" fill="#243431" fontSize="23" fontWeight="600">{canShowShares ? '100%' : total === 0 ? '0 ₫' : 'Đã điều chỉnh'}</text>
+          <text x="112" y="106" textAnchor="middle" className="fill-ink-secondary" fontSize="12">{canShowShares ? 'Tổng tỷ trọng' : 'Tổng hóa đơn'}</text>
+          <text x="112" y="131" textAnchor="middle" className="fill-ink" fontSize="23" fontWeight="600">{canShowShares ? '100%' : total === 0 ? '0 ₫' : 'Đã điều chỉnh'}</text>
         </svg>
         <figcaption className="sr-only">Số tiền từng khoản được liệt kê bên dưới.</figcaption>
       </figure>

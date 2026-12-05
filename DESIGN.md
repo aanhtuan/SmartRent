@@ -8,9 +8,21 @@ Desktop landlord work is primary; phone and tablet retain the same tasks.
 - Typography: Be Vietnam Pro with existing sans fallbacks. Body and form fields
   use readable sizes; headings use a fixed rem scale. Currency, meters and table
   values use tabular numerals and right alignment.
-- Palette: primary `#26766D`, hover `#1C625A`, soft `#DDEFE9`; ink `#243431`,
-  secondary `#52645E`, muted `#65756F`; background `#F7F9F7`, white surfaces,
-  subtle `#F0F4F2`, border `#E5ECE8`. Status colors communicate business state.
+- Palette: owner-selected “Hồng sen nhẹ” reference screenshot (05/12/2026),
+  superseding the lighter action treatment from the MoMo Partners palette.
+  Primary `#A50064`, hover `#870052`, pressed `#700044`, white action text.
+  Selection `#FFF0F7`, canvas `#FCFAFB`, white cards/sidebar/header, subtle
+  `#F8F4F6`, border `#EADDE5`. Ink `#251B23`, secondary `#655760`, muted
+  `#75656F`. Pink is sparse: actions, links, wordmark, active navigation and AI
+  panel headings. Body text, amounts and generated AI text stay dark.
+  Action aliases keep solid backgrounds and foregrounds paired across screens.
+- Status palette follows the reference: success `#18794E` on `#EAF7EF`, warning
+  `#9A5B00` on `#FFF4D6`, error `#C62828` on `#FDECEC`, information `#1D5FD2`
+  on `#EDF3FF`. Always pair color with labels/icons. Invoice categories retain
+  MoMo pink `#A50064`, orange `#E24F2D`, blue `#1C66BB`, purple `#7759D2`,
+  with labels, amounts and percentages for interpretation. The source reference
+  is https://momopartners.m-n.associates/mau-sac/bang-mau-momo/; the owner’s
+  selected screenshot defines the final theme rather than exact brand replication.
 - Controls: shared Input/Select/Textarea/Button, visible labels, 44px normal
   controls, visible focus ring. Control/card/panel radii are 8/12/16px.
 - Layout: desktop side navigation follows setup → occupancy → monthly billing →

@@ -131,7 +131,7 @@ export const AssistantPage: React.FC = () => {
               <div
                 className={`max-w-[85%] sm:max-w-[75%] rounded-container p-3.5 sm:p-4 text-sm leading-relaxed ${
                   isUser
-                    ? 'bg-primary text-white rounded-tr-none'
+                    ? 'bg-primary-action text-primary-on-action rounded-tr-none'
                     : msg.isError
                     ? 'bg-status-error-soft text-status-error border border-status-error-border rounded-tl-none'
                     : 'bg-surface border border-border text-ink rounded-tl-none shadow-soft'
@@ -148,7 +148,7 @@ export const AssistantPage: React.FC = () => {
 
                 <div
                   className={`mt-1.5 text-[10px] text-right ${
-                    isUser ? 'text-white/70' : 'text-ink-muted'
+                    isUser ? 'text-primary-on-action/70' : 'text-ink-muted'
                   }`}
                 >
                   {msg.timestamp}

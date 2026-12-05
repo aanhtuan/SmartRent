@@ -27,7 +27,7 @@ function MetricDetails({title,unit,metric}:{title:string;unit:string;metric:Util
 export function UtilityAdvicePanel({contract,month}:{contract:string;month:UtilityMonth}) {
  const advice=useMutation({mutationFn:()=>utilityInsightsApi.preview(contract,month.billing_period),retry:false});
  const lists=advice.data?[['Nguyên nhân có thể',advice.data.possible_causes],['Các bước kiểm tra',advice.data.checks],['Gợi ý tiết kiệm',advice.data.saving_tips]] as const:[];
- return <section className="min-w-0 space-y-5 rounded-card border border-border bg-surface p-4 sm:p-6" aria-label="Gợi ý kiểm tra điện nước"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Gợi ý dành cho bạn</h2><Button onClick={()=>advice.mutate()} isLoading={advice.isPending}>AI giải thích</Button></div>
+ return <section className="min-w-0 space-y-5 rounded-card border border-border bg-surface p-4 sm:p-6" aria-label="Gợi ý kiểm tra điện nước"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold text-primary">Gợi ý dành cho bạn</h2><Button onClick={()=>advice.mutate()} isLoading={advice.isPending}>AI giải thích</Button></div>
   <p className="text-sm text-ink-secondary">Phân tích số liệu theo tháng giúp nhận biết thay đổi, chưa thể xác nhận rò rỉ hoặc phát hiện sự cố theo thời gian thực.</p>
   {advice.isPending && <AiLoading />}
   {advice.error&&<AiFeedback error>AI chưa trả được giải thích hợp lệ. Bạn vẫn có thể xem số liệu và làm các bước kiểm tra bên dưới.</AiFeedback>}

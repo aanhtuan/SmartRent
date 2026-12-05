@@ -106,3 +106,70 @@ technology/contrast certification was not performed. Roommates are recorded resi
 not independently provisioned users. Existing contract confirmation/handover enums and
 policy gates remain intact. Scheduler/events provide internal notifications without a
 durable delivery guarantee. Live AI and external messaging were not run.
+
+## 2026-12-05 — MoMo palette refinement
+
+- Authorization: owner requested a lighter, clear pink appearance, then supplied
+  https://momopartners.m-n.associates/mau-sac/bang-mau-momo/ and requested its palette.
+  Read the published page in the browser; exact pinks: `#FFEFF4`, `#FEC8DC`,
+  `#FF9DBE`, `#F95396`, `#A50064`. SmartRent naming and layout are retained.
+- Branch/base: `feat/momo-color-palette`, based on main
+  `e4083d4712f3e6ab6036ddb98a0234fed7ca2a26`; origin/main matched before branching.
+  Pre-existing untracked `.codex/` from the authorized skill update is preserved.
+- Tool: Impeccable 4.13.2, colorize guidance. Owner feedback changed the earlier
+  dark magenta proposal into white surfaces and light pink action fills. Dark
+  pink is reserved for links, icons and focus. Light actions use black text;
+  corrected the login/register building icon after inspecting the first render.
+- Changes: shared theme, focus/caret/selection, buttons, solid selected controls,
+  auth brand icons, assistant message foregrounds and invoice category colors.
+  PRODUCT.md and DESIGN.md record the selected palette. No business logic,
+  API, provider, schema or retained data changes.
+- Verification: `npm run test:run` from frontend PASS (99 tests / 23 files);
+  `npm run build` PASS after final edits; `npm run lint` PASS exit 0 with one
+  pre-existing hooks dependency warning in MeterReadingModal.tsx:43.
+  `npm run test:e2e -- tests/e2e/contextual-ai.spec.ts` PASS after final build
+  (6 Chromium tests, synthetic APIs/provider). Covers both roles, explicit sends,
+  error/manual fallback and widths 1440/768/390/320. Not a live AI quality result.
+- Additional legacy suite attempted: combined auth-journey/contextual-ai run had
+  7 passes and 2 failures. auth-journey.spec.ts still expects public `/tim-phong`
+  as the home redirect and a `Chủ trọ mẫu` button. Current home redirects to login,
+  and the supplied-account login has no demo-account button, including at the
+  base revision. Tests were not rewritten to change unrelated product behavior.
+- Selected text contrast, calculated with WCAG relative luminance: black on
+  light action / hover / pressed fills 14.51 / 10.82 / 6.71:1; dark pink on white
+  7.54:1; muted text on white 5.37:1; green success on pale green 5.57:1. The
+  initial teal-on-teal choice measured 4.49:1 and was replaced with the official
+  green pair before the final build. This is not a full accessibility audit.
+- Impeccable detector: `detect --json --changed` returned `[]`; `git diff --check`
+  PASS. Inspected real login captures at 1440x1000 and 390x844 and synthetic
+  AI result captures. Evidence: ignored `.local/momo-palette/` and
+  `frontend/test-results/`; screenshots contain no real account data.
+- Runtime: started source Vite at http://127.0.0.1:5173; backend lifecycle was
+  not changed. No commit, push, merge or deployment performed for this task.
+
+### 2026-12-05 — Owner-selected “Hồng sen nhẹ” revision
+
+The owner subsequently supplied the earlier “Hồng sen nhẹ” image and explicitly
+preferred that treatment over the light pink action fills. This supersedes the
+palette selection above. Implemented its exact primary `#A50064`, hover `#870052`,
+selection `#FFF0F7`, canvas `#FCFAFB`, ink `#251B23`, border `#EADDE5`; white cards
+and white action text. Pressed actions use `#700044`. Status foregrounds/backgrounds
+also follow the selected image. Wordmark and AI panel headings use dark pink;
+body text, amounts and AI-generated prose remain dark. Existing layout, controls,
+authorization and business logic are preserved. PRODUCT.md and DESIGN.md updated.
+
+Fresh checks after this revision: frontend build PASS; Vitest 99/99 PASS; lint
+exit 0 with the same existing MeterReadingModal.tsx warning; contextual-ai E2E
+6/6 PASS with synthetic APIs/provider; Impeccable detector returned `[]`;
+`git diff --check` PASS. Selected text contrast: white on primary 7.54:1,
+hover 9.76:1, pressed 11.85:1; muted on white 5.46:1; status pairs 4.90–5.21:1.
+No new tests were added for this color-only refinement. The legacy auth suite
+failures recorded above remain outside scope and were not rerun.
+
+Visual refinement caught stale Tailwind colors in the already-running Vite
+process despite correct production CSS. Restarted only that task-started frontend
+process, then asserted the rendered primary action background `rgb(165, 0, 100)`
+and white foreground. Recaptured dashboard and invoice AI desktop/mobile with
+synthetic fixtures: `.local/hong-sen-reference/`. Inspected those final captures;
+no page errors or mobile horizontal overflow. Backend/data lifecycle unchanged.
+Branch remains `feat/momo-color-palette`; no commit/push/merge/deploy performed.

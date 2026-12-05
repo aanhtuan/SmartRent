@@ -70,7 +70,7 @@ export const RegisterPage: React.FC = () => {
         <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary-action text-primary-on-action shadow-card mb-4">
           <Building2 className="w-8 h-8 text-current" />
         </div>
-        <h2 className="text-3xl font-bold tracking-tight text-ink">Đăng ký tài khoản</h2>
+        <h2 className="text-3xl text-ink">Đăng ký tài khoản</h2>
         <p className="mt-2 text-sm text-ink-secondary">
           Đăng ký tài khoản khách thuê. Tài khoản chủ trọ được cấp riêng.
         </p>

@@ -136,7 +136,7 @@ export const TenantList: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Quản lý khách thuê</h1>
+          <h1 className="text-2xl text-ink">Quản lý khách thuê</h1>
           <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Danh sách hồ sơ khách thuê được phân công quản lý dưới tài khoản của bạn.
           </p>

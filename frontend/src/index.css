@@ -2,9 +2,27 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Full Vietnamese fonts, served locally with their SIL OFL notices. */
+@font-face {
+  font-family: 'Momo Trust Sans';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/momo/MomoTrustSans-Variable.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Momo Trust Display';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/momo/MomoTrustDisplay-Regular.ttf') format('truetype');
+}
+
 @layer base {
   * { @apply border-border; }
-  body { @apply bg-background text-ink antialiased font-sans; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
+  body { @apply bg-background text-ink antialiased font-sans; font-kerning: normal; }
+  /* Display has one real weight. Small subheadings and data retain Sans. */
+  h1, h2 { @apply font-display font-normal tracking-normal; font-synthesis: none; }
   h1, h2, h3 { text-wrap: balance; }
   button, input, select, textarea, summary { -webkit-tap-highlight-color: transparent; }
   :focus-visible { outline: 2px solid theme('colors.primary.DEFAULT'); outline-offset: 3px; }
@@ -17,7 +35,7 @@
   }
 }
 @layer components {
-  .page-heading { @apply text-2xl font-semibold tracking-tight text-ink; }
+  .page-heading { @apply font-display text-2xl font-normal tracking-normal text-ink; }
   .page-description { @apply mt-2 text-sm text-ink-secondary leading-relaxed max-w-2xl; }
   .field-label { @apply block text-sm font-medium text-ink mb-2; }
   .field-control { @apply w-full min-h-11 border border-border rounded-control bg-surface px-3 py-2 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-surface-subtle disabled:text-ink-secondary; }

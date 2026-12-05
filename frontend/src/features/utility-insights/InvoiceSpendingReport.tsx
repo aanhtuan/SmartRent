@@ -63,7 +63,7 @@ function MonthlySpending({ month, months }: { month: UtilityMonth; months: Utili
   let cumulativeShare = 0;
 
   return <section aria-label="Thống kê chi phí hóa đơn" className="min-w-0">
-    <h2 className="mb-4 text-lg font-semibold">Thống kê chi phí</h2>
+    <h2 className="mb-4 text-lg">Thống kê chi phí</h2>
     <div className="rounded-panel border border-border bg-surface p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
         <div className="flex items-center gap-3">
@@ -135,7 +135,7 @@ function SixMonthSpending({ months, selected, onSelect }: {
   const total = values.reduce((sum, value) => sum + value, 0);
 
   return <section aria-label="Chi phí 6 tháng gần đây" className="min-w-0">
-    <h2 className="mb-4 text-lg font-semibold">6 tháng gần đây</h2>
+    <h2 className="mb-4 text-lg">6 tháng gần đây</h2>
     <div className="rounded-panel border border-border bg-surface p-5 sm:p-6">
       <p className="mb-7 text-sm text-ink-secondary">{periodLabel(window[0].period)} – {periodLabel(latest)} · Chọn cột để xem tháng</p>
       <div className="relative pl-10">

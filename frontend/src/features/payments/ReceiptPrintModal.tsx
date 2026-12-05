@@ -62,7 +62,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
           </div>
 
           <div className="text-center py-2 space-y-1">
-            <h2 className="text-lg font-bold uppercase tracking-wider text-ink">
+            <h2 className="font-sans text-lg font-bold uppercase tracking-wider text-ink">
               PHIẾU THU TIỀN PHÒNG
             </h2>
             <p className="text-xs text-ink-secondary">

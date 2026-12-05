@@ -63,14 +63,14 @@ export default {
       },
       fontFamily: {
         sans: [
-          'Be Vietnam Pro',
-          'Inter',
+          'Momo Trust Sans',
           '-apple-system',
           'BlinkMacSystemFont',
           'Segoe UI',
           'Roboto',
           'sans-serif',
         ],
+        display: ['Momo Trust Display', 'Momo Trust Sans', 'Segoe UI', 'sans-serif'],
       },
       borderRadius: {
         control: '8px',

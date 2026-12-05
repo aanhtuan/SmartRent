@@ -87,7 +87,7 @@ export const ContractPrintModal: React.FC<ContractPrintModalProps> = ({
                 Độc lập – Tự do – Hạnh phúc
               </p>
               <div className="py-4">
-                <h2 className="text-lg sm:text-xl font-bold uppercase tracking-wide">
+                <h2 className="font-sans text-lg sm:text-xl font-bold uppercase tracking-wide">
                   HỢP ĐỒNG THUÊ PHÒNG TRỌ
                 </h2>
                 <span className="text-xs font-mono text-ink-muted">

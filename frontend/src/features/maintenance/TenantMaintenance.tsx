@@ -192,7 +192,7 @@ export const TenantMaintenance: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Yêu cầu sửa chữa</h1>
+          <h1 className="text-2xl text-ink">Yêu cầu sửa chữa</h1>
           <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Gửi sự cố hoặc phản ánh để chủ trọ tiếp nhận và xử lý.
           </p>

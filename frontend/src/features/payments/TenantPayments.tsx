@@ -46,7 +46,7 @@ export const TenantPayments: React.FC = () => {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-ink">Hóa đơn của tôi</h1>
+        <h1 className="text-2xl text-ink">Hóa đơn của tôi</h1>
         <p className="text-xs sm:text-sm text-ink-secondary mt-1">
           Theo dõi các khoản tiền phòng cần thanh toán và lịch sử biên lai đã nộp.
         </p>
@@ -68,7 +68,7 @@ export const TenantPayments: React.FC = () => {
         <div className="space-y-8">
           {/* Section 1: Pending & Overdue Bills */}
           <div className="space-y-4">
-            <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+            <h2 className="text-base text-ink flex items-center gap-2">
               <Clock className="w-4 h-4 text-accent" />
               <span>Cần thanh toán</span>
               {pendingPayments.length > 0 && (
@@ -141,7 +141,7 @@ export const TenantPayments: React.FC = () => {
 
           {/* Section 2: Paid History */}
           <div className="space-y-4">
-            <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+            <h2 className="text-base text-ink flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-status-success" />
               <span>Lịch sử đã thanh toán</span>
             </h2>

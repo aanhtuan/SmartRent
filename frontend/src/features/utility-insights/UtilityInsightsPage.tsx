@@ -27,7 +27,7 @@ function MetricDetails({title,unit,metric}:{title:string;unit:string;metric:Util
 export function UtilityAdvicePanel({contract,month}:{contract:string;month:UtilityMonth}) {
  const advice=useMutation({mutationFn:()=>utilityInsightsApi.preview(contract,month.billing_period),retry:false});
  const lists=advice.data?[['Nguyên nhân có thể',advice.data.possible_causes],['Các bước kiểm tra',advice.data.checks],['Gợi ý tiết kiệm',advice.data.saving_tips]] as const:[];
- return <section className="min-w-0 space-y-5 rounded-card border border-border bg-surface p-4 sm:p-6" aria-label="Gợi ý kiểm tra điện nước"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold text-primary">Gợi ý dành cho bạn</h2><Button onClick={()=>advice.mutate()} isLoading={advice.isPending}>AI giải thích</Button></div>
+ return <section className="min-w-0 space-y-5 rounded-card border border-border bg-surface p-4 sm:p-6" aria-label="Gợi ý kiểm tra điện nước"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-primary">Gợi ý dành cho bạn</h2><Button onClick={()=>advice.mutate()} isLoading={advice.isPending}>AI giải thích</Button></div>
   <p className="text-sm text-ink-secondary">Phân tích số liệu theo tháng giúp nhận biết thay đổi, chưa thể xác nhận rò rỉ hoặc phát hiện sự cố theo thời gian thực.</p>
   {advice.isPending && <AiLoading />}
   {advice.error&&<AiFeedback error>AI chưa trả được giải thích hợp lệ. Bạn vẫn có thể xem số liệu và làm các bước kiểm tra bên dưới.</AiFeedback>}
@@ -59,7 +59,7 @@ export function UtilityInsightsPage() {
    <BillingPeriodNavigation months={query.data!.months} selected={month.billing_period} onSelect={selectPeriod}/>
    <InvoiceSpendingReport month={month} months={query.data!.months} onSelect={selectPeriod}/>
    <ContextAiPanel key={month.invoice_id} type="invoice" id={month.invoice_id} watchSource sourceVersion={JSON.stringify(month)}/>
-   <h2 className="pt-2 text-lg font-semibold">Chi tiết sử dụng điện nước</h2>
+   <h2 className="pt-2 text-lg">Chi tiết sử dụng điện nước</h2>
    {highUsage(month)&&<div role="alert" className="rounded-card border border-status-error p-4"><strong>Mức dùng tăng cao — cần kiểm tra</strong><p className="mt-2 text-sm">Điện hoặc nước tăng từ 50% theo mức dùng/ngày của 3 kỳ trước. Kiểm tra chỉ số và nguyên nhân trước khi kết luận.</p></div>}
    <div className="grid gap-4 md:grid-cols-2"><MetricDetails title="Điện" unit="kWh" metric={month.electricity}/><MetricDetails title="Nước" unit="m³" metric={month.water}/></div>
    <div className="text-sm">{month.adjusted&&<p className="mb-3 text-ink-secondary">Chi phí đã gồm điều chỉnh có lịch sử; lượng tiêu thụ giữ theo chỉ số đo.</p>}<div className="flex flex-wrap gap-4"><Link className="text-link" to={`/cases/invoice/${month.invoice_id}`}>Mở hóa đơn</Link>{draft&&selected?.status==='ACTIVE'&&<Link className="text-link" to="/tenant/maintenance" state={{utilityDraft:draft}}>Báo sự cố để kiểm tra</Link>}</div></div>

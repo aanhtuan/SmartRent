@@ -43,7 +43,7 @@ export const TenantContracts: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-ink">Hợp đồng thuê của tôi</h1>
+        <h1 className="text-2xl text-ink">Hợp đồng thuê của tôi</h1>
         <p className="text-xs sm:text-sm text-ink-secondary mt-1">
           Xem thông tin chi tiết các hợp đồng thuê nhà hiện tại và lịch sử thuê trước đây của bạn.
         </p>

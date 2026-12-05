@@ -104,7 +104,7 @@ export const MaintenanceList: React.FC = () => {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-ink">Quản lý sửa chữa & Bảo trì</h1>
+        <h1 className="text-2xl text-ink">Quản lý sửa chữa & Bảo trì</h1>
         <p className="text-xs sm:text-sm text-ink-secondary mt-1">
           Hộp thư tiếp nhận các báo cáo sự cố từ khách thuê, phân loại ưu tiên và cập nhật tiến độ xử lý.
         </p>

@@ -5,9 +5,19 @@ shared UI components and the internal workflow screens. Product authority is
 [PRODUCT.md](PRODUCT.md) and [internal requirements](docs/internal-requirements.md).
 Desktop landlord work is primary; phone and tablet retain the same tasks.
 
-- Typography: Be Vietnam Pro with existing sans fallbacks. Body and form fields
-  use readable sizes; headings use a fixed rem scale. Currency, meters and table
-  values use tabular numerals and right alignment.
+- Typography: Momo Trust Sans for content, controls, small subheadings and data;
+  Momo Trust Display Regular for h1/h2 and the navigation wordmark. Display is
+  weight 400 with normal tracking; never synthesize bold. Sans is the public
+  variable release (200–800), with real weights for labels and financial emphasis.
+  Printed contract/receipt headings retain Sans. Body and form fields keep their
+  readable rem sizes and existing line spacing; AI prose retains its bounded
+  reading measure. Currency and numeric table cells keep their right alignment.
+  Existing tabular-nums preferences remain, but this brand face has proportional
+  digits; it does not provide equal-width numerals. Full Vietnamese fonts are
+  self-hosted with font-display: swap,
+  local preloads and system sans fallbacks; no Google font request at runtime.
+  Source: https://momopartners.m-n.associates/phong-chu/phong-chu-momo/;
+  public Google Fonts assets and SIL OFL notices: frontend/public/fonts/momo/.
 - Palette: owner-selected “Hồng sen nhẹ” reference screenshot (05/12/2026),
   superseding the lighter action treatment from the MoMo Partners palette.
   Primary `#A50064`, hover `#870052`, pressed `#700044`, white action text.

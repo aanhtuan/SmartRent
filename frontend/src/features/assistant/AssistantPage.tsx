@@ -89,7 +89,7 @@ export const AssistantPage: React.FC = () => {
             <Bot className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-ink flex items-center gap-2">
+            <h1 className="text-xl text-ink flex items-center gap-2">
               <span>Trợ lý AI SmartRent</span>
               <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-accent-soft text-accent">
                 Chế độ chỉ đọc

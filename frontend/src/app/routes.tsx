@@ -40,7 +40,7 @@ const NotFoundPage: React.FC = () => {
       <div className="w-16 h-16 rounded-2xl bg-surface border border-border flex items-center justify-center text-primary text-2xl font-bold mb-4 shadow-soft">
         404
       </div>
-      <h1 className="text-xl font-bold text-ink">Không tìm thấy trang</h1>
+      <h1 className="text-xl text-ink">Không tìm thấy trang</h1>
       <p className="text-xs text-ink-secondary mt-1.5 max-w-sm mb-6">
         Trang bạn đang tìm kiếm không tồn tại hoặc bạn không có quyền truy cập.
       </p>

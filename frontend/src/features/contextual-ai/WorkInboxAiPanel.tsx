@@ -28,7 +28,7 @@ export function WorkInboxAiPanel({ sourceVersion }: { sourceVersion: string }) {
   const result = source.isError ? undefined : preview.data;
   return <section aria-label="Tóm tắt công việc bằng AI" className="min-w-0 space-y-4 border-t border-border p-4 sm:p-5">
     <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-      <div className="space-y-1"><h3 className="font-semibold">AI hỗ trợ rà soát công việc</h3><p className="max-w-prose text-sm leading-6 text-ink-secondary">Tóm tắt các việc cần theo dõi. Mở từng hồ sơ để kiểm tra và xử lý.</p></div>
+      <div className="space-y-1"><h3 className="font-semibold text-primary">AI hỗ trợ rà soát công việc</h3><p className="max-w-prose text-sm leading-6 text-ink-secondary">Tóm tắt các việc cần theo dõi. Mở từng hồ sơ để kiểm tra và xử lý.</p></div>
       <Button variant="outline" className="w-full shrink-0 sm:w-auto" disabled={preview.coolingDown || source.isPending || source.isError} isLoading={preview.busy} onClick={() => preview.run(signal => apiClient<InboxPreview>('/api/work-inbox/ai-preview', { method: 'POST', body: '{}', signal }))}>Tóm tắt công việc</Button>
     </div>
     {preview.busy && <AiLoading />}

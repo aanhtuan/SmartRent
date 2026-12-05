@@ -134,7 +134,7 @@ export const PropertyList: React.FC = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Quản lý nhà trọ</h1>
+          <h1 className="text-2xl text-ink">Quản lý nhà trọ</h1>
           <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Danh sách các dãy trọ, tòa nhà hoặc căn hộ cho thuê của bạn.
           </p>

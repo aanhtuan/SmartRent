@@ -106,3 +106,142 @@ technology/contrast certification was not performed. Roommates are recorded resi
 not independently provisioned users. Existing contract confirmation/handover enums and
 policy gates remain intact. Scheduler/events provide internal notifications without a
 durable delivery guarantee. Live AI and external messaging were not run.
+
+## 2026-12-05 — MoMo palette refinement
+
+- Authorization: owner requested a lighter, clear pink appearance, then supplied
+  https://momopartners.m-n.associates/mau-sac/bang-mau-momo/ and requested its palette.
+  Read the published page in the browser; exact pinks: `#FFEFF4`, `#FEC8DC`,
+  `#FF9DBE`, `#F95396`, `#A50064`. SmartRent naming and layout are retained.
+- Branch/base: `feat/momo-color-palette`, based on main
+  `e4083d4712f3e6ab6036ddb98a0234fed7ca2a26`; origin/main matched before branching.
+  Pre-existing untracked `.codex/` from the authorized skill update is preserved.
+- Tool: Impeccable 4.13.2, colorize guidance. Owner feedback changed the earlier
+  dark magenta proposal into white surfaces and light pink action fills. Dark
+  pink is reserved for links, icons and focus. Light actions use black text;
+  corrected the login/register building icon after inspecting the first render.
+- Changes: shared theme, focus/caret/selection, buttons, solid selected controls,
+  auth brand icons, assistant message foregrounds and invoice category colors.
+  PRODUCT.md and DESIGN.md record the selected palette. No business logic,
+  API, provider, schema or retained data changes.
+- Verification: `npm run test:run` from frontend PASS (99 tests / 23 files);
+  `npm run build` PASS after final edits; `npm run lint` PASS exit 0 with one
+  pre-existing hooks dependency warning in MeterReadingModal.tsx:43.
+  `npm run test:e2e -- tests/e2e/contextual-ai.spec.ts` PASS after final build
+  (6 Chromium tests, synthetic APIs/provider). Covers both roles, explicit sends,
+  error/manual fallback and widths 1440/768/390/320. Not a live AI quality result.
+- Additional legacy suite attempted: combined auth-journey/contextual-ai run had
+  7 passes and 2 failures. auth-journey.spec.ts still expects public `/tim-phong`
+  as the home redirect and a `Chủ trọ mẫu` button. Current home redirects to login,
+  and the supplied-account login has no demo-account button, including at the
+  base revision. Tests were not rewritten to change unrelated product behavior.
+- Selected text contrast, calculated with WCAG relative luminance: black on
+  light action / hover / pressed fills 14.51 / 10.82 / 6.71:1; dark pink on white
+  7.54:1; muted text on white 5.37:1; green success on pale green 5.57:1. The
+  initial teal-on-teal choice measured 4.49:1 and was replaced with the official
+  green pair before the final build. This is not a full accessibility audit.
+- Impeccable detector: `detect --json --changed` returned `[]`; `git diff --check`
+  PASS. Inspected real login captures at 1440x1000 and 390x844 and synthetic
+  AI result captures. Evidence: ignored `.local/momo-palette/` and
+  `frontend/test-results/`; screenshots contain no real account data.
+- Runtime: started source Vite at http://127.0.0.1:5173; backend lifecycle was
+  not changed. No commit, push, merge or deployment performed for this task.
+
+### 2026-12-05 — Owner-selected “Hồng sen nhẹ” revision
+
+The owner subsequently supplied the earlier “Hồng sen nhẹ” image and explicitly
+preferred that treatment over the light pink action fills. This supersedes the
+palette selection above. Implemented its exact primary `#A50064`, hover `#870052`,
+selection `#FFF0F7`, canvas `#FCFAFB`, ink `#251B23`, border `#EADDE5`; white cards
+and white action text. Pressed actions use `#700044`. Status foregrounds/backgrounds
+also follow the selected image. Wordmark and AI panel headings use dark pink;
+body text, amounts and AI-generated prose remain dark. Existing layout, controls,
+authorization and business logic are preserved. PRODUCT.md and DESIGN.md updated.
+
+Fresh checks after this revision: frontend build PASS; Vitest 99/99 PASS; lint
+exit 0 with the same existing MeterReadingModal.tsx warning; contextual-ai E2E
+6/6 PASS with synthetic APIs/provider; Impeccable detector returned `[]`;
+`git diff --check` PASS. Selected text contrast: white on primary 7.54:1,
+hover 9.76:1, pressed 11.85:1; muted on white 5.46:1; status pairs 4.90–5.21:1.
+No new tests were added for this color-only refinement. The legacy auth suite
+failures recorded above remain outside scope and were not rerun.
+
+Visual refinement caught stale Tailwind colors in the already-running Vite
+process despite correct production CSS. Restarted only that task-started frontend
+process, then asserted the rendered primary action background `rgb(165, 0, 100)`
+and white foreground. Recaptured dashboard and invoice AI desktop/mobile with
+synthetic fixtures: `.local/hong-sen-reference/`. Inspected those final captures;
+no page errors or mobile horizontal overflow. Backend/data lifecycle unchanged.
+Branch remains `feat/momo-color-palette`; no commit/push/merge/deploy performed.
+
+### 2026-12-05 — MoMo typefaces requested by owner
+
+- Request/source: owner supplied
+  https://momopartners.m-n.associates/phong-chu/phong-chu-momo/ and asked to use
+  its fonts. Read the published guide: Trust Sans for long/small content, Trust
+  Display for headings. The branded download is a request form; no form or
+  personal information was submitted. Used public Google Fonts OFL releases.
+- Branch/base unchanged: `feat/momo-color-palette` /
+  `e4083d4712f3e6ab6036ddb98a0234fed7ca2a26`. Preserved the prior palette edits
+  and pre-existing `.codex/`. No backend, schema, credentials or business changes.
+- Impeccable typeset: assessed body/control/data roles, h1/h2 headings and small
+  subheadings. Preserved the existing rem scale, prose measure and spacing.
+  Mechanical type scan before/after returned `[]`; source assessment separately
+  caught unavailable Display weights and old negative heading tracking.
+- Implementation: self-host full Vietnamese Trust Sans variable 200–800 and
+  Trust Display Regular 400, combined 256352 font bytes. Included both original
+  SIL OFL notices and source/hash README under `frontend/public/fonts/momo/`.
+  Replaced the external Google stylesheet with local preloads and swap loading.
+  Body/controls/small headings use Sans; h1/h2 and wordmark use Display. Removed
+  heading weight/tracking utilities that would request false Display bold.
+  Contract/receipt print headings retain Sans. Updated PRODUCT.md and DESIGN.md.
+- Fresh checks on final application code: `npm run build` PASS;
+  `npm run test:run` PASS 99/99 tests in 23 files; `npm run lint` exit 0, with
+  the same existing MeterReadingModal.tsx:43 warning. Chromium contextual-ai
+  E2E PASS 6/6 using synthetic APIs/provider, both roles, manual sends, fallback
+  and narrow screens. No new committed tests for this font-only refinement.
+- Source runtime initially retained the old Tailwind config and failed to resolve
+  font-display. Restarted only the frontend Vite process started for this task;
+  the source app now renders the new fonts at http://127.0.0.1:5173.
+- Render evidence: ignored `.local/momo-typography/` contains reproducible capture
+  and delivery scripts, dashboard desktop, invoice AI desktop/mobile and 200%
+  CSS-zoom captures, plus real unauthenticated login and font-blocked fallback.
+  Inspected final captures. No horizontal overflow at 320/390/768/1440 widths or
+  the CSS-zoom probe, no page errors in the synthetic journey. This is Chromium
+  evidence, not native Firefox or browser-native zoom certification.
+- Chromium platform-font inspection confirms the actual bundled Sans at
+  400/600/700 and Display at 400 render all 90 Vietnamese U+1EA0–U+1EF9 letters,
+  Đ/đ, shaped vowels, digits and đồng without fallback. Confirmed heading family,
+  weight 400, normal tracking and both font resource byte sizes. No Google Fonts
+  requests. Blocking both font files leaves the login controls visible, focusable
+  and usable at 390px; no real login was submitted.
+- Font limitations discovered by rendering: tabular-nums does not yield equal
+  digit widths in these original fonts (24px digits measured 10–17px). Preserved
+  the requested brand shapes and existing right alignment; corrected design
+  documentation rather than claim equal-width digits. Superscript ²/³ uses the
+  normal system sans fallback; these two glyphs are absent from the originals.
+  Full print pagination, non-Chromium browsers, backend and live AI were not run.
+  The unrelated legacy auth E2E failures recorded above remain out of scope.
+- No commit, push, merge or deployment for this task.
+
+### 2026-12-05 — Pre-merge verification and explicit publication approval
+
+The owner then requested: “commit lên và push merge vô main”. This authorizes
+committing, pushing the task branch and merging into main. No deployment is
+included. Fetched origin and verified the task base and origin/main were both
+`e4083d4712f3e6ab6036ddb98a0234fed7ca2a26` (0/0 divergence).
+
+Separated palette and typography for review without overwriting the working
+files. Palette commit: `bff2183` (`feat(ui): apply owner-selected MoMo pink palette`).
+Its staged snapshot was independently exported and `npm run build` passed. The
+remaining typography commit contains the self-hosted fonts, licenses, heading
+roles and their documentation. Local `.codex/hooks.json` and ignored runtime,
+test artifacts and screenshots are excluded from both commits.
+
+Fresh final-state frontend checks before publication: `npm run build` PASS;
+`npm run test:run` PASS 99/99 in 23 files; `npm run lint` exit 0 with the existing
+MeterReadingModal.tsx:43 warning; `npm run test:e2e -- tests/e2e/contextual-ai.spec.ts`
+PASS 6/6 using synthetic API/provider fixtures. Staged whitespace and limited
+added-text credential-pattern checks passed. Backend, live AI and the unrelated
+legacy auth E2E suite were not rerun. The next publication steps are remote
+conflict/ref verification, branch push and an explicitly approved merge to main.

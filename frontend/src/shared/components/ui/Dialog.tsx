@@ -35,7 +35,7 @@ export const Dialog: React.FC<DialogProps> = ({isOpen,onClose,title,description,
     <div className="absolute inset-0 bg-ink/50" onClick={onClose} aria-hidden="true" />
     <div ref={box} role="dialog" aria-modal="true" aria-labelledby={title ? `${id}-title` : undefined} aria-describedby={description ? `${id}-description` : undefined} tabIndex={-1} className={cn('relative w-full max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-panel bg-surface p-5 sm:p-7 shadow-elevated',widths[maxWidth],className)}>
       <button type="button" onClick={onClose} className="absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-subtle" aria-label="Đóng"><X className="h-5 w-5" /></button>
-      {title && <div className="mb-6 pr-10"><h2 id={`${id}-title`} className="text-xl font-semibold text-ink">{title}</h2>{description && <p id={`${id}-description`} className="mt-2 text-sm text-ink-secondary leading-relaxed">{description}</p>}</div>}
+      {title && <div className="mb-6 pr-10"><h2 id={`${id}-title`} className="text-xl text-ink">{title}</h2>{description && <p id={`${id}-description`} className="mt-2 text-sm text-ink-secondary leading-relaxed">{description}</p>}</div>}
       {children}
     </div>
   </div>,document.body);

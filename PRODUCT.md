@@ -30,7 +30,7 @@ Tiền thuê tháng lẻ theo ngày thực tế gồm ngày nhận/trả, HALF_U
 Giữ nguyên dữ liệu local và tài khoản hiện có. Dữ liệu kiểm thử được tách biệt.
 
 ## Brand Commitments
-Tên SmartRent, giao diện tiếng Việt. Kế thừa font Be Vietnam Pro và màu xanh hiện có.
+Tên SmartRent, giao diện tiếng Việt. Theo yêu cầu chủ dự án (05/12/2026), dùng Momo Trust Sans cho nội dung và điều khiển, Momo Trust Display cho tiêu đề chính; lưu phông có đủ dấu tiếng Việt trong dự án. Dùng hướng “Hồng sen nhẹ” theo ảnh chủ dự án chọn: nền gần trắng và nút hồng sen đậm, chữ trắng.
 Simple House là nguồn tham khảo vận hành, không phải yêu cầu sao chép giao diện.
 
 ## Evidence on Hand

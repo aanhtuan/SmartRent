@@ -88,7 +88,7 @@ export const TenantDashboard: React.FC = () => {
           <span className="text-xs font-semibold uppercase tracking-wider text-accent">
             Không gian khách thuê
           </span>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink mt-0.5">
+          <h1 className="text-2xl sm:text-3xl text-ink mt-0.5">
             Xin chào, {user?.email?.split('@')[0]}
           </h1>
           <p className="text-sm text-ink-secondary mt-1">

@@ -93,7 +93,7 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle, title, subtitle })
 
       {/* Real-time SSE alert banner */}
       {liveAlert && (
-        <div role="status" className="fixed top-24 right-6 z-50 bg-primary text-white text-xs px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 border border-primary/20 animate-in slide-in-from-top-2 duration-200">
+        <div role="status" className="fixed top-24 right-6 z-50 bg-primary-action text-primary-on-action text-xs px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 border border-primary/20 animate-in slide-in-from-top-2 duration-200">
           <Bell className="w-3.5 h-3.5 text-accent" />
           <span>{liveAlert}</span>
         </div>

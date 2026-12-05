@@ -172,7 +172,7 @@ export const ContractList: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Quản lý hợp đồng thuê</h1>
+          <h1 className="text-2xl text-ink">Quản lý hợp đồng thuê</h1>
           <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Theo dõi thời hạn thuê phòng, tình trạng hiệu lực và lập hợp đồng mới cho khách.
           </p>
@@ -203,7 +203,7 @@ export const ContractList: React.FC = () => {
             }}
             className={`px-3.5 py-1.5 rounded-control text-xs font-semibold whitespace-nowrap transition-colors ${
               statusFilter === tab.value
-                ? 'bg-primary text-white shadow-sm'
+                ? 'bg-primary-action text-primary-on-action shadow-sm'
                 : 'bg-surface border border-border text-ink-secondary hover:text-ink hover:bg-surface-subtle'
             }`}
           >

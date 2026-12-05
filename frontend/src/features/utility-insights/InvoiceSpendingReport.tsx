@@ -51,10 +51,10 @@ function MonthlySpending({ month, months }: { month: UtilityMonth; months: Utili
   const previousTotal = previous ? Number(previous.total_amount) : null;
   const change = previousTotal !== null && previousTotal > 0 && total >= 0 ? (total - previousTotal) / previousTotal * 100 : null;
   const categories = [
-    { label: 'Tiền phòng', amount: Number(month.rent_amount), color: '#26766D', icon: House },
-    { label: 'Tiền điện', amount: Number(month.electricity.amount), color: '#B77928', icon: Zap },
-    { label: 'Tiền nước', amount: Number(month.water.amount), color: '#367EB2', icon: Droplets },
-    { label: 'Phí khác', amount: Number(month.fixed_fees_amount), color: '#8B6CA8', icon: Wallet },
+    { label: 'Tiền phòng', amount: Number(month.rent_amount), color: '#A50064', icon: House },
+    { label: 'Tiền điện', amount: Number(month.electricity.amount), color: '#E24F2D', icon: Zap },
+    { label: 'Tiền nước', amount: Number(month.water.amount), color: '#1C66BB', icon: Droplets },
+    { label: 'Phí khác', amount: Number(month.fixed_fees_amount), color: '#7759D2', icon: Wallet },
   ];
   const sum = categories.reduce((amount, category) => amount + category.amount, 0);
   const canShowShares = total > 0 && categories.every(category => category.amount >= 0) && Math.abs(sum - total) < 1;
@@ -63,7 +63,7 @@ function MonthlySpending({ month, months }: { month: UtilityMonth; months: Utili
   let cumulativeShare = 0;
 
   return <section aria-label="Thống kê chi phí hóa đơn" className="min-w-0">
-    <h2 className="mb-4 text-lg font-semibold">Thống kê chi phí</h2>
+    <h2 className="mb-4 text-lg">Thống kê chi phí</h2>
     <div className="rounded-panel border border-border bg-surface p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
         <div className="flex items-center gap-3">
@@ -83,7 +83,7 @@ function MonthlySpending({ month, months }: { month: UtilityMonth; months: Utili
 
       <figure className="mx-auto my-6 w-56 sm:w-60" aria-label="Phân bổ chi phí hóa đơn">
         <svg viewBox="0 0 224 224" role="img" aria-label={canShowShares ? 'Tỷ trọng tiền phòng, điện, nước và phí khác' : 'Chưa thể tính tỷ trọng chi phí'}>
-          <circle cx="112" cy="112" r={radius} fill="none" stroke="#E5ECE8" strokeWidth="28" />
+          <circle cx="112" cy="112" r={radius} fill="none" className="stroke-border" strokeWidth="28" />
           {canShowShares && categories.filter(category => category.amount > 0).map(category => {
             const share = category.amount / total;
             const offset = -cumulativeShare * circumference;
@@ -93,8 +93,8 @@ function MonthlySpending({ month, months }: { month: UtilityMonth; months: Utili
               <title>{category.label}: {formatVND(category.amount)} · {percent(share * 100)}%</title>
             </circle>;
           })}
-          <text x="112" y="106" textAnchor="middle" fill="#52645E" fontSize="12">{canShowShares ? 'Tổng tỷ trọng' : 'Tổng hóa đơn'}</text>
-          <text x="112" y="131" textAnchor="middle" fill="#243431" fontSize="23" fontWeight="600">{canShowShares ? '100%' : total === 0 ? '0 ₫' : 'Đã điều chỉnh'}</text>
+          <text x="112" y="106" textAnchor="middle" className="fill-ink-secondary" fontSize="12">{canShowShares ? 'Tổng tỷ trọng' : 'Tổng hóa đơn'}</text>
+          <text x="112" y="131" textAnchor="middle" className="fill-ink" fontSize="23" fontWeight="600">{canShowShares ? '100%' : total === 0 ? '0 ₫' : 'Đã điều chỉnh'}</text>
         </svg>
         <figcaption className="sr-only">Số tiền từng khoản được liệt kê bên dưới.</figcaption>
       </figure>
@@ -135,7 +135,7 @@ function SixMonthSpending({ months, selected, onSelect }: {
   const total = values.reduce((sum, value) => sum + value, 0);
 
   return <section aria-label="Chi phí 6 tháng gần đây" className="min-w-0">
-    <h2 className="mb-4 text-lg font-semibold">6 tháng gần đây</h2>
+    <h2 className="mb-4 text-lg">6 tháng gần đây</h2>
     <div className="rounded-panel border border-border bg-surface p-5 sm:p-6">
       <p className="mb-7 text-sm text-ink-secondary">{periodLabel(window[0].period)} – {periodLabel(latest)} · Chọn cột để xem tháng</p>
       <div className="relative pl-10">

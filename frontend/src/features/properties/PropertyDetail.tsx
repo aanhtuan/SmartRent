@@ -187,7 +187,7 @@ export const PropertyDetail: React.FC = () => {
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
+                  <h1 className="text-xl sm:text-2xl text-ink">
                     {property.name}
                   </h1>
                   <Badge variant={propertyStatusMap[property.status].variant} size="sm" dot>
@@ -218,7 +218,7 @@ export const PropertyDetail: React.FC = () => {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <DoorOpen className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-semibold text-ink">Danh sách phòng trọ</h2>
+            <h2 className="text-lg text-ink">Danh sách phòng trọ</h2>
             <span className="text-xs font-semibold text-ink-muted px-2 py-0.5 bg-surface-subtle border border-border rounded-full">
               {rooms.length} phòng
             </span>

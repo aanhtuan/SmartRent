@@ -48,7 +48,7 @@ export function RentalOperations() {
     ['/landlord/contracts', '6. Trả phòng', 'Bàn giao, chốt công nợ/cọc rồi kết thúc hợp đồng; giữ toàn bộ lịch sử.'],
   ];
   return <div className="space-y-6">
-    <div><h1 className="text-2xl font-bold text-ink">Vận hành thuê trọ</h1><p className="text-sm text-ink-secondary mt-2">Theo dõi vòng đời thuê từ tiếp nhận khách đến trả phòng. Dữ liệu gắn nhãn DEMO là tình huống giả lập, không phải giao dịch thực.</p></div>
+    <div><h1 className="text-2xl text-ink">Vận hành thuê trọ</h1><p className="text-sm text-ink-secondary mt-2">Theo dõi vòng đời thuê từ tiếp nhận khách đến trả phòng. Dữ liệu gắn nhãn DEMO là tình huống giả lập, không phải giao dịch thực.</p></div>
     <p className="text-sm"><Link to="/invoices" className="text-primary underline">Hóa đơn từng khoản, thực thu theo ngày nhận & công nợ điện nước</Link> · <Link to="/rental-enquiries" className="text-primary underline">Tiếp nhận khách tìm thuê</Link> · <Link to="/tim-phong" className="text-primary underline">Xem tin đăng công khai</Link></p>
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {[
@@ -58,11 +58,11 @@ export function RentalOperations() {
         ['Yêu cầu đang xử lý', open.length],
       ].map(([label,value]) => <Card key={label} className="p-4"><p className="text-xs text-ink-secondary">{label}</p><p className="text-xl font-bold text-primary mt-2">{value}</p></Card>)}
     </div>
-    <div className="grid md:grid-cols-3 gap-3">{steps.map(([url,label,text]) => <Link key={label} to={url}><Card hoverable className="p-4 h-full"><h2 className="font-semibold text-ink">{label}</h2><p className="text-sm text-ink-secondary mt-2">{text}</p></Card></Link>)}</div>
-    <Card className="p-4 space-y-3"><h2 className="font-semibold text-ink">Hợp đồng sắp kết thúc trong 30 ngày ({ending.length})</h2>
+    <div className="grid md:grid-cols-3 gap-3">{steps.map(([url,label,text]) => <Link key={label} to={url}><Card hoverable className="p-4 h-full"><h2 className="text-ink">{label}</h2><p className="text-sm text-ink-secondary mt-2">{text}</p></Card></Link>)}</div>
+    <Card className="p-4 space-y-3"><h2 className="text-ink">Hợp đồng sắp kết thúc trong 30 ngày ({ending.length})</h2>
       {ending.length ? ending.map(c => <p key={c.id} className="text-sm">{tenants.find(t=>t.id===c.tenant_profile_id)?.full_name} · {rooms.find(r=>r.id===c.room_id)?.room_code} · {formatDate(c.end_date)}</p>) : <p className="text-sm text-ink-secondary">Không có hợp đồng sắp hết hạn.</p>}
     </Card>
-    <Card className="p-4 space-y-3"><h2 className="font-semibold text-ink">Theo dõi từng phòng ({rooms.length})</h2><div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr className="border-b border-border"><th className="p-2">Nhà / phòng</th><th className="p-2">Người đứng tên</th><th className="p-2">Thời hạn thuê</th><th className="p-2">Tiền thuê / tháng</th><th className="p-2">Còn phải thu</th><th className="p-2">Tình trạng</th></tr></thead><tbody>
+    <Card className="p-4 space-y-3"><h2 className="text-ink">Theo dõi từng phòng ({rooms.length})</h2><div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr className="border-b border-border"><th className="p-2">Nhà / phòng</th><th className="p-2">Người đứng tên</th><th className="p-2">Thời hạn thuê</th><th className="p-2">Tiền thuê / tháng</th><th className="p-2">Còn phải thu</th><th className="p-2">Tình trạng</th></tr></thead><tbody>
       {rooms.map(r => {
         const c = current.find(c => c.room_id === r.id);
         const debt = c ? due.filter(p => p.contract_id === c.id).reduce((sum,p)=>sum+Number(p.amount),0) : 0;

@@ -2,6 +2,7 @@ import { AiContent, AiList } from '../contextual-ai/AiContent';
 import {useAuth} from '../../shared/context/AuthContext';
 import { useLocation, Link } from 'react-router-dom';
 import { MaintenanceTimeline } from './MaintenanceTimeline';
+import { MaintenanceWorkLogSection } from './MaintenanceWorkLogSection';
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import {apiClient} from '../../shared/api/client';
@@ -417,6 +418,11 @@ export const TenantMaintenance: React.FC = () => {
             <ImageUploader targetType="MAINTENANCE" targetId={selectedDetail.id} files={detailMedia??uploadedFiles} onFileUploaded={()=>queryClient.invalidateQueries({queryKey:['media','MAINTENANCE',selectedDetail.id]})} onFileDeleted={()=>queryClient.invalidateQueries({queryKey:['media','MAINTENANCE',selectedDetail.id]})} maxFiles={4}/>
             <Link className="text-link inline-flex min-h-11 items-center" to={`/cases/maintenance_request/${selectedDetail.id}`}>Mở hồ sơ để phản hồi kết quả và trao đổi</Link>
             <MaintenanceTimeline id={selectedDetail.id}/>
+            <MaintenanceWorkLogSection
+              key={selectedDetail.id}
+              maintenanceRequestId={selectedDetail.id}
+              canAdd={false}
+            />
 
             {selectedDetail.cancellation_reason && (
               <div className="space-y-1">

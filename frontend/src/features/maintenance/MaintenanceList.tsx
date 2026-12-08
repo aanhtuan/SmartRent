@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { MaintenanceActions } from './MaintenanceActions';
 import { MaintenanceAttachments } from './MaintenanceAttachments';
 import { MaintenanceTimeline } from './MaintenanceTimeline';
+import { MaintenanceWorkLogSection } from './MaintenanceWorkLogSection';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { maintenanceApi } from '../../shared/api';
@@ -33,6 +34,7 @@ export const MaintenanceList: React.FC = () => {
   const [priorityFilter, setPriorityFilter] = useState<string>('');
 
   // Dialog states
+  const [workLogRequest, setWorkLogRequest] = useState<Maintenance | null>(null);
   const [cancellingRequest, setCancellingRequest] = useState<Maintenance | null>(null);
   const [cancellationReason, setCancellationReason] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
@@ -228,6 +230,11 @@ export const MaintenanceList: React.FC = () => {
                   </div>
 
                 </div>
+                <div className="mt-3 flex justify-end">
+                  <Button variant="outline" size="sm" onClick={() => setWorkLogRequest(item)}>
+                    Nhật ký sửa chữa
+                  </Button>
+                </div>
                 <MaintenanceActions item={item} owner/>
                 <Link className="text-link mt-3 inline-flex min-h-11 items-center text-sm" to={`/cases/maintenance_request/${item.id}`}>Mở hồ sơ & trao đổi</Link>
                 <MaintenanceAttachments id={item.id}/>
@@ -287,7 +294,21 @@ export const MaintenanceList: React.FC = () => {
         </div>
       </Dialog>
 
-
+      {workLogRequest && (
+        <Dialog
+          isOpen={true}
+          onClose={() => setWorkLogRequest(null)}
+          title="Nhật ký sửa chữa"
+          description={workLogRequest.original_description}
+          maxWidth="lg"
+        >
+          <MaintenanceWorkLogSection
+            key={workLogRequest.id}
+            maintenanceRequestId={workLogRequest.id}
+            canAdd={true}
+          />
+        </Dialog>
+      )}
     </div>
   );
 };

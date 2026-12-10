@@ -1,6 +1,10 @@
+import { assertSyntheticRuntime } from './synthetic-runtime';
 import {test,expect,Page,APIRequestContext} from '@playwright/test';
 import fs from 'node:fs';import crypto from 'node:crypto';
-const config=JSON.parse(fs.readFileSync('../.local/utility-insights-runtime.json','utf8'));
+const runtimeFile=process.env.SMARTRENT_E2E_RUNTIME || '../.local/utility-insights-runtime.json';
+test.skip(!fs.existsSync(runtimeFile),'Start the isolated synthetic harness first.');
+const config=fs.existsSync(runtimeFile)?JSON.parse(fs.readFileSync(runtimeFile,'utf8')):{accounts:{},base_url:''};
+test.beforeAll(async ({request}) => { if(fs.existsSync(runtimeFile)) await assertSyntheticRuntime(request,config); });
 const owner=config.accounts.LANDLORD_ONE;
 const iso=(date:Date)=>date.toLocaleDateString('en-CA',{timeZone:'Asia/Ho_Chi_Minh'});
 const today=iso(new Date()),now=new Date(today+'T12:00:00'),period=today.slice(0,7)+'-01';

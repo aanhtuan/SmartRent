@@ -1,10 +1,13 @@
+import { assertSyntheticRuntime } from './synthetic-runtime';
 import {test,expect,Page,APIRequestContext} from '@playwright/test';
 import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';
 const file=path.resolve('../.local/operations-runtime.json');
 test.skip(!fs.existsSync(file),'Start InternalRuntimeHarness explicitly; this test never uses the retained database.');
 const config=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{accounts:{},base_url:''};
+let verifiedOwnerToken: string;
+test.beforeAll(async ({request}) => { if(fs.existsSync(file)) verifiedOwnerToken=await assertSyntheticRuntime(request,config); });
 const owner=config.accounts.LANDLORD_ONE;
-const today=new Date().toLocaleDateString('en-CA'),period=today.slice(0,7)+'-01';
+const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}),period=today.slice(0,7)+'-01';
 async function api(request:APIRequestContext,token:string,method:string,url:string,data?:unknown,expected=200){const r=await request.fetch(config.base_url+url,{method,headers:{Authorization:`Bearer ${token}`},data});expect(r.status(),`${method} ${url}: ${await r.text()}`).toBe(expected);return r.status()===204?null:r.json();}
 async function token(request:APIRequestContext,account:{email:string;password:string}){const r=await request.post(config.base_url+'/api/auth/login',{data:account});expect(r.status()).toBe(200);return (await r.json()).access_token as string;}
 async function login(page:Page,account:{email:string;password:string}){await page.goto('/login');await page.getByLabel(/^Email/).fill(account.email);await page.getByLabel(/^Mật khẩu/).fill(account.password);await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Việc cần làm',exact:true})).toBeVisible();}
@@ -13,9 +16,8 @@ async function caseLink(page:Page,role:'landlord'|'tenant',type:string,id:string
 async function sign(page:Page){await page.getByRole('button',{name:'Xem văn bản / Ký hợp đồng'}).click();await page.getByRole('button',{name:'Ký điện tử ngay'}).click();const canvas=page.locator('canvas');const b=(await canvas.boundingBox())!;await page.mouse.move(b.x+40,b.y+70);await page.mouse.down();await page.mouse.move(b.x+100,b.y+30,{steps:4});await page.mouse.move(b.x+170,b.y+100,{steps:4});await page.mouse.up();await page.getByRole('button',{name:'Xác nhận chữ ký'}).click();await expect(canvas).toHaveCount(0);await page.getByRole('dialog').getByRole('button',{name:'Đóng',exact:true}).first().click();}
 async function clickAndWait(page:Page,label:string,urlPart:string,expected=200){const response=page.waitForResponse(r=>r.url().includes(urlPart)&&r.request().method()!=='GET');await page.getByRole('button',{name:label,exact:true}).click();expect((await response).status()).toBe(expected);}
 for(let iteration=1;iteration<=3;iteration++)test(`real rental lifecycle ${iteration}: two roles, offline AI, dispute, refund and checkout`,async({browser,request},info)=>{
- const ownerToken=await token(request,owner);const suffix=crypto.randomUUID().slice(0,8);const tenant={email:`renter.${iteration}.${suffix}@smartrent.test`,password:crypto.randomUUID()};
+ const ownerToken=verifiedOwnerToken;const suffix=crypto.randomUUID().slice(0,8);const tenant={email:`renter.${iteration}.${suffix}@smartrent.test`,password:crypto.randomUUID()};
  const profile=await api(request,ownerToken,'POST','/api/tenant-profiles/provision',{...tenant,full_name:`Người thuê ${iteration}`},201);
- fs.appendFileSync(path.resolve('../ACCOUNT.md'),`\n| TENANT — PostgreSQL tạm | ${tenant.email} | ${tenant.password} |\n`);fs.chmodSync(path.resolve('../ACCOUNT.md'),0o600);
  const tenantToken=await token(request,tenant);
  const property=await api(request,ownerToken,'POST','/api/properties',{name:`Nhà trọ ${iteration}`,address:'Địa chỉ giả lập'},201);
  const room=await api(request,ownerToken,'POST',`/api/properties/${property.id}/rooms`,{room_code:`P-${suffix}`},201);
@@ -26,7 +28,7 @@ for(let iteration=1;iteration<=3;iteration++)test(`real rental lifecycle ${itera
   console.log(`Journey ${iteration}: onboarding`);await login(op,owner);await caseLink(op,'landlord','contract',contract.id);
   await clickAndWait(op,'Gửi hai bên xác nhận','/lifecycle');await sign(op);
   await login(tp,tenant);await caseLink(tp,'tenant','contract',contract.id);await sign(tp);
-  await op.getByRole('button',{name:'Xem / Ghi nhận tiền cọc'}).click();await op.getByLabel('Tiền cọc thực nhận (đồng)').fill('500000');await clickAndWait(op,'Ghi nhận tiền cọc thực nhận','/deposit',201);await op.getByRole('dialog').getByRole('button',{name:'Đóng',exact:true}).first().click();
+  const deposit=op.getByRole('region',{name:'Tiền cọc',exact:true});await expect(deposit.getByRole('button',{name:'Xác nhận đã nhận đủ cọc'})).toBeDisabled();await deposit.getByRole('checkbox',{name:/Tôi đã kiểm tra và thực nhận đủ/}).check();await clickAndWait(op,'Xác nhận đã nhận đủ cọc','/deposit',201);await expect(deposit.getByText('Đã đủ tiền cọc. Bạn không cần đóng thêm cho hợp đồng này.')).toBeVisible();
   await clickAndWait(op,'Xác nhận đã bàn giao','/lifecycle');await clickAndWait(tp,'Xác nhận đã nhận phòng','/lifecycle');await clickAndWait(op,'Kiểm tra điều kiện & kích hoạt','/lifecycle');
   // Same case: human-controlled conversation, schedule negotiation and safe AI failure.
   await op.getByLabel('Nội dung gửi cho bên kia').fill('Nhờ kiểm tra tình trạng vòi nước khi sử dụng.');await clickAndWait(op,'Gửi trao đổi','/messages');
@@ -36,8 +38,8 @@ for(let iteration=1;iteration<=3;iteration++)test(`real rental lifecycle ${itera
   console.log(`Journey ${iteration}: maintenance`);await nav(tp,'/tenant/maintenance');await tp.getByRole('button',{name:'Báo sự cố mới'}).click();await tp.getByLabel('Mô tả sự cố chi tiết').fill('Vòi nước bếp bị rò liên tục từ sáng nay');await tp.getByLabel('Loại vấn đề').selectOption('PLUMBING');
   const created=tp.waitForResponse(r=>r.url().endsWith('/api/maintenance-requests')&&r.request().method()==='POST');await tp.getByRole('button',{name:'Gửi yêu cầu',exact:true}).click();const maintenance=await (await created).json();await tp.getByRole('link',{name:'Mở hồ sơ để phản hồi kết quả và trao đổi'}).click();
   await caseLink(op,'landlord','maintenance_request',maintenance.id);await clickAndWait(op,'Tiếp nhận','/status');await op.getByLabel('Kết quả xử lý / lý do hủy').fill('Đã thay gioăng');await clickAndWait(op,'Báo xử lý xong, chờ xác nhận','/status');
-  await tp.getByLabel('Lý do cần xử lý tiếp').fill('Vẫn rò khi mở vòi');await clickAndWait(tp,'Chưa đạt, yêu cầu xử lý tiếp','/status');await op.getByLabel('Kết quả xử lý / lý do hủy').fill('Đã thay cả vòi và kiểm tra kín');await clickAndWait(op,'Báo xử lý xong, chờ xác nhận','/status');await clickAndWait(tp,'Xác nhận đã giải quyết','/status');
-  await tp.getByLabel('Lý do cần xử lý tiếp').fill('Rò lại sau khi sử dụng');await clickAndWait(tp,'Mở lại yêu cầu','/status');await op.getByLabel('Kết quả xử lý / lý do hủy').fill('Đã thay đường ống nối và thử lại');await clickAndWait(op,'Báo xử lý xong, chờ xác nhận','/status');await clickAndWait(tp,'Xác nhận đã giải quyết','/status');
+  await tp.getByLabel('Phản hồi sau sửa chữa').fill('Vẫn rò khi mở vòi');await clickAndWait(tp,'Chưa đạt, yêu cầu xử lý tiếp','/status');await op.getByLabel('Kết quả xử lý / lý do hủy').fill('Đã thay cả vòi và kiểm tra kín');await clickAndWait(op,'Báo xử lý xong, chờ xác nhận','/status');await clickAndWait(tp,'Xác nhận đã giải quyết','/status');
+  await tp.locator('summary').filter({hasText:'Yêu cầu sửa lại'}).click();await tp.getByLabel('Lý do cần xử lý tiếp').fill('Rò lại sau khi sử dụng');await clickAndWait(tp,'Mở lại yêu cầu','/status');await op.getByLabel('Kết quả xử lý / lý do hủy').fill('Đã thay đường ống nối và thử lại');await clickAndWait(op,'Báo xử lý xong, chờ xác nhận','/status');await clickAndWait(tp,'Xác nhận đã giải quyết','/status');
   console.log(`Journey ${iteration}: checkout agreement`);
   // Bilateral checkout is agreed BEFORE final calendar-day invoice is calculated.
   await caseLink(op,'landlord','contract',contract.id);await op.getByText('Đề xuất trả phòng và quyết toán',{exact:true}).click();await op.getByLabel('Ngày trả phòng').fill(today);await op.getByLabel('Hoàn cọc (đồng)').fill('500000');await op.getByLabel('Khấu trừ cọc (đồng)').fill('0');await op.getByLabel('Hiện trạng, chỉ số cuối và lý do khấu trừ').fill('Thiết bị nguyên vẹn, chỉ số cuối không tăng');await clickAndWait(op,'Gửi biên bản cho người thuê xác nhận','/checkout');

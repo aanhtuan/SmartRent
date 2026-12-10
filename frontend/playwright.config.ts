@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/e2e',
+  testMatch: ['maintenance-work-logs.spec.ts', 'invoice-payment-qr.spec.ts', 'contextual-ai.spec.ts', 'technicians.spec.ts', 'stabilization.spec.ts'],
+  timeout: 45000,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,

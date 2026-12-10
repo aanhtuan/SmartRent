@@ -21,11 +21,18 @@ public class ContextAiController {
     providerEnabled = enabled;
   }
 
+  @org.springframework.beans.factory.annotation.Value("${SMARTRENT_RUNTIME_REVISION:unknown}")
+  private String runtimeRevision="unknown";
+  @org.springframework.beans.factory.annotation.Value("${SMARTRENT_RUNTIME_SOURCE_FINGERPRINT:unknown}")
+  private String sourceFingerprint="unknown";
+
   public record Body(String purpose, String question) {}
 
   @GetMapping("/api/runtime-capabilities")
   Object capabilities() {
     return Map.of(
+        "runtime_revision", runtimeRevision,
+        "source_fingerprint", sourceFingerprint,
         "ai_enabled",
         policy.enabled() && providerEnabled,
         "data_mode",

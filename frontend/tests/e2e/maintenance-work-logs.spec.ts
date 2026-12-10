@@ -52,6 +52,9 @@ for (const role of ['LANDLORD', 'TENANT'] as const) {
           return route.fulfill({ json: { items: entries, page: 1, page_size: 20 } });
         }
         if (path === '/api/maintenance-requests') return route.fulfill({ json: { items: [request], page: 1, page_size: 10 } });
+        if (path === `/api/maintenance-requests/${requestId}`) return route.fulfill({ json: request });
+        if (path === `/api/maintenance-requests/${requestId}/assignment`) return route.fulfill({ contentType: 'application/json', body: 'null' });
+        if (path === `/api/cases/maintenance_request/${requestId}`) return route.fulfill({ json: { revision: 1, messages: [], appointments: [] } });
         if (path === `/api/maintenance-requests/${requestId}/history`) return route.fulfill({ json: [{ id: 'history-fixture', status: 'PROCESSING', reason: null, created_at: request.updated_at }] });
         if (path === '/api/runtime-capabilities') return route.fulfill({ json: { ai_enabled: false, data_mode: 'synthetic' } });
         if (path === '/api/notifications/stream') return route.fulfill({ contentType: 'text/event-stream', body: ': fixture\n\n' });
@@ -65,12 +68,21 @@ for (const role of ['LANDLORD', 'TENANT'] as const) {
       await page.getByLabel(/^Email/).fill('viewer@smartrent.test');
       await page.getByLabel(/^Mật khẩu/).fill('fixture-password');
       await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Việc cần làm', exact: true })).toBeVisible();
       const path = `/${role === 'LANDLORD' ? 'landlord' : 'tenant'}/maintenance`;
-      // Keep the memory-only authenticated session while navigating.
-      await page.locator(`a[href="${path}"]`).first().evaluate((element: HTMLAnchorElement) => element.click());
-      if (width === 390) await page.keyboard.press('Escape');
+      if (width === 390) await page.getByRole('button', { name: 'Mở menu', exact: true }).click();
+      const menu = page.getByRole('navigation', { name: 'Menu chính' });
+      const repairTab = role === 'TENANT'
+        ? menu.getByRole('link', { name: 'Hồ sơ sửa chữa', exact: true })
+        : menu.locator(`a[href="${path}"]`);
+      await repairTab.click();
+      await expect(repairTab).toHaveAttribute('aria-current', 'page');
+      if (role === 'TENANT') {
+        await expect(page.getByRole('heading', { name: 'Hồ sơ sửa chữa', exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Báo sự cố mới', exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Xem nhanh', exact: true }).click();
+      }
       if (role === 'LANDLORD') await page.getByRole('button', { name: 'Nhật ký sửa chữa', exact: true }).click();
-      else await page.getByText(description, { exact: true }).click();
       const dialog = page.getByRole('dialog');
       const logs = dialog.getByRole('region', { name: 'Nhật ký sửa chữa' });
       await expect(logs.getByText('Không thể tải lịch sử sửa chữa.')).toBeVisible({ timeout: 15000 });
@@ -93,11 +105,49 @@ for (const role of ['LANDLORD', 'TENANT'] as const) {
       await expect(logs.getByText(entry.work_description)).toBeVisible();
       await expect(logs.getByText(entry.performed_by)).toBeVisible();
       expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+      if (role === 'TENANT') {
+        const bounds = await dialog.boundingBox();
+        expect(bounds).not.toBeNull();
+        expect(bounds!.width).toBeLessThanOrEqual(width - 24);
+        expect(bounds!.height).toBeLessThanOrEqual(968);
+        if (width === 1440) expect(bounds!.width).toBeGreaterThanOrEqual(1000);
+      }
       await dialog.screenshot({ path: info.outputPath(`${role}-${width}-work-logs.png`) });
+      if (role === 'TENANT') {
+        await page.screenshot({ path: info.outputPath(`TENANT-${width}-quick-view-screen.png`) });
+        // A shorter laptop/phone screen scrolls the dialog without overflowing it.
+        await page.setViewportSize({ width, height: width === 1440 ? 768 : 844 });
+        const shortBounds = await dialog.boundingBox();
+        expect(shortBounds!.y).toBeGreaterThanOrEqual(12);
+        expect(shortBounds!.y + shortBounds!.height).toBeLessThanOrEqual((width === 1440 ? 768 : 844) - 12);
+        await dialog.getByRole('button', { name: 'Đóng', exact: true }).last().scrollIntoViewIfNeeded();
+        await expect(dialog.getByRole('button', { name: 'Đóng', exact: true }).last()).toBeInViewport();
+        await page.setViewportSize({ width, height: 1000 });
+      }
       await page.keyboard.press('Escape');
       // Reading/appending a work log must retain the existing status history UI.
       if (role === 'LANDLORD') await expect(page.getByText('Lịch sử xử lý', { exact: true })).toBeVisible();
       await expect(page.getByText('Đang xử lý', { exact: true }).first()).toBeVisible();
+      if (role === 'TENANT') {
+        await page.screenshot({ path: info.outputPath(`TENANT-${width}-repair-records.png`), fullPage: true });
+        const openRecord = page.getByRole('link', { name: 'Mở hồ sơ →', exact: true });
+        await openRecord.focus();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(`/cases/maintenance_request/${requestId}`);
+        await expect(page.getByRole('heading', { name: 'Hồ sơ sửa chữa & phản ánh', exact: true })).toBeVisible();
+        const schedule = page.getByRole('region', { name: 'Lịch đến sửa chữa', exact: true });
+        await expect(schedule).toBeVisible();
+        await expect(schedule.getByRole('form')).toHaveCount(0);
+        await page.locator('main').evaluate(element => element.scrollTo(0, 0));
+        await page.screenshot({ path: info.outputPath(`TENANT-${width}-repair-case.png`), fullPage: true });
+        await page.locator('summary').filter({ hasText: 'Trao đổi & hình ảnh' }).click();
+        await expect(page.getByRole('region', { name: 'Trao đổi về sự cố', exact: true })).toBeVisible();
+        await page.locator('summary').filter({ hasText: /^Nhật ký sửa chữa$/ }).click();
+        await expect(page.getByRole('region', { name: 'Nhật ký sửa chữa', exact: true }).getByText(entry.work_description)).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        expect(writes).toEqual([]);
+      }
     });
   }
 }

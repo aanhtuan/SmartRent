@@ -12,7 +12,8 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:synthetic": "playwright test -c playwright.synthetic.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

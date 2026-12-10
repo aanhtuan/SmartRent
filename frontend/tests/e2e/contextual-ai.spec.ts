@@ -29,6 +29,7 @@ async function fixture(page: Page, role: 'TENANT'|'LANDLORD') {
   if(path==='/api/rooms/room-ai')return route.fulfill({json:{id:'room-ai',property_id:'property-ai',room_code:'A101',status:'OCCUPIED'}});
   if(path==='/api/contracts/contract-ai')return route.fulfill({json:contract});
   if(path.endsWith('/operations'))return route.fulfill({json:{renewal:null,checkout:null,checkout_history:[],deposit_transfers:[]}});
+  if(path.endsWith('/deposit/payment-instructions'))return route.fulfill({json:{amount:500000,reference:'SDSYNTHETIC',status:'RECORDED',bank_account:null,qr_image_data_url:null,receipt:{id:'deposit-ai',amount:500000,status:'HELD',held_at:'2026-01-01T00:00:00Z',refund_amount:null,deduction_amount:null,deduction_reason:null}}});
   if(path.endsWith('/utility-insights'))return route.fulfill({json:{contract_id:'contract-ai',threshold_percent:50,baseline_periods:3,months:[]}});
   if(path==='/api/invoices/report')return route.fulfill({json:{received:0,debt_by_category:[]}});
   if(path==='/api/invoices')return route.fulfill({json:{items:[invoice],page:1,page_size:100}});

@@ -39,3 +39,17 @@ jobs:
 
       - name: Production Bundle Build
         run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Internal UI regression journeys
+        run: npm run test:e2e
+
+      - name: Browser failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-browser-evidence
+          path: frontend/test-results/**/*.png
+          retention-days: 7

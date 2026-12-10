@@ -25,7 +25,7 @@ export const ContractPrintModal: React.FC<ContractPrintModalProps> = ({
   const signMutation = useMutation({
     mutationFn: (sigData: string) => contractApi.sign(contract.id, sigData),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['contracts'] });queryClient.invalidateQueries({queryKey:['case-source']});queryClient.invalidateQueries({queryKey:['tenant-contracts']});
+      queryClient.invalidateQueries({ queryKey: ['contracts'] });queryClient.invalidateQueries({queryKey:['case-source']});queryClient.invalidateQueries({queryKey:['tenant-contracts']});queryClient.invalidateQueries({queryKey:['contract-operations']});
       setIsSignModalOpen(false);
     },
   });

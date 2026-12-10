@@ -1,5 +1,6 @@
 import {test,expect,Page,APIRequestContext} from '@playwright/test';
 import fs from 'node:fs';import path from 'node:path';
+test.skip(process.env.SMARTRENT_RETAINED_E2E !== '1', 'Retained writes require explicit SMARTRENT_RETAINED_E2E=1 authorization.');
 const file=path.resolve('../.local/business-scenarios.json');
 test.skip(process.env.SMARTRENT_RETAINED_OPERATIONS!=='true'||!fs.existsSync(file),'Explicit owner-authorized retained-data scenario only; never runs by default.');
 const config=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{accounts:{},base_url:''};
@@ -20,7 +21,7 @@ for(let iteration=1;iteration<=1;iteration++)test(`retained rental lifecycle: tw
   console.log(`Journey ${iteration}: onboarding`);await login(op,owner);await caseLink(op,'landlord','contract',contract.id);
   await clickAndWait(op,'Gửi hai bên xác nhận','/lifecycle');await sign(op);
   await login(tp,tenant);await caseLink(tp,'tenant','contract',contract.id);await sign(tp);
-  await op.getByRole('button',{name:'Xem / Ghi nhận tiền cọc'}).click();await op.getByLabel('Tiền cọc thực nhận (đồng)').fill('500000');await clickAndWait(op,'Ghi nhận tiền cọc thực nhận','/deposit',201);await op.getByRole('dialog').getByRole('button',{name:'Đóng',exact:true}).first().click();
+  const deposit=op.getByRole('region',{name:'Tiền cọc',exact:true});await expect(deposit.getByRole('button',{name:'Xác nhận đã nhận đủ cọc'})).toBeDisabled();await deposit.getByRole('checkbox',{name:/Tôi đã kiểm tra và thực nhận đủ/}).check();await clickAndWait(op,'Xác nhận đã nhận đủ cọc','/deposit',201);await expect(deposit.getByText('Đã đủ tiền cọc. Bạn không cần đóng thêm cho hợp đồng này.')).toBeVisible();
   await clickAndWait(op,'Xác nhận đã bàn giao','/lifecycle');await clickAndWait(tp,'Xác nhận đã nhận phòng','/lifecycle');await clickAndWait(op,'Kiểm tra điều kiện & kích hoạt','/lifecycle');
   // Same case: human-controlled conversation, schedule negotiation and safe AI failure.
   await op.getByLabel('Nội dung gửi cho bên kia').fill('Nhờ kiểm tra tình trạng vòi nước khi sử dụng.');await clickAndWait(op,'Gửi trao đổi','/messages');
@@ -30,8 +31,8 @@ for(let iteration=1;iteration<=1;iteration++)test(`retained rental lifecycle: tw
   console.log(`Journey ${iteration}: maintenance`);await nav(tp,'/tenant/maintenance');await tp.getByRole('button',{name:'Báo sự cố mới'}).click();await tp.getByLabel('Mô tả sự cố chi tiết').fill('Vòi nước bếp bị rò liên tục từ sáng nay');await tp.getByLabel('Loại vấn đề').selectOption('PLUMBING');
   const created=tp.waitForResponse(r=>r.url().endsWith('/api/maintenance-requests')&&r.request().method()==='POST');await tp.getByRole('button',{name:'Gửi yêu cầu',exact:true}).click();const maintenance=await (await created).json();await tp.getByRole('link',{name:'Mở hồ sơ để phản hồi kết quả và trao đổi'}).click();
   await caseLink(op,'landlord','maintenance_request',maintenance.id);await clickAndWait(op,'Tiếp nhận','/status');await op.getByLabel('Kết quả xử lý / lý do hủy').fill('Đã thay gioăng');await clickAndWait(op,'Báo xử lý xong, chờ xác nhận','/status');
-  await tp.getByLabel('Lý do cần xử lý tiếp').fill('Vẫn rò khi mở vòi');await clickAndWait(tp,'Chưa đạt, yêu cầu xử lý tiếp','/status');await op.getByLabel('Kết quả xử lý / lý do hủy').fill('Đã thay cả vòi và kiểm tra kín');await clickAndWait(op,'Báo xử lý xong, chờ xác nhận','/status');await clickAndWait(tp,'Xác nhận đã giải quyết','/status');
-  await tp.getByLabel('Lý do cần xử lý tiếp').fill('Rò lại sau khi sử dụng');await clickAndWait(tp,'Mở lại yêu cầu','/status');await op.getByLabel('Kết quả xử lý / lý do hủy').fill('Đã thay đường ống nối và thử lại');await clickAndWait(op,'Báo xử lý xong, chờ xác nhận','/status');await clickAndWait(tp,'Xác nhận đã giải quyết','/status');
+  await tp.getByLabel('Phản hồi sau sửa chữa').fill('Vẫn rò khi mở vòi');await clickAndWait(tp,'Chưa đạt, yêu cầu xử lý tiếp','/status');await op.getByLabel('Kết quả xử lý / lý do hủy').fill('Đã thay cả vòi và kiểm tra kín');await clickAndWait(op,'Báo xử lý xong, chờ xác nhận','/status');await clickAndWait(tp,'Xác nhận đã giải quyết','/status');
+  await tp.locator('summary').filter({hasText:'Yêu cầu sửa lại'}).click();await tp.getByLabel('Lý do cần xử lý tiếp').fill('Rò lại sau khi sử dụng');await clickAndWait(tp,'Mở lại yêu cầu','/status');await op.getByLabel('Kết quả xử lý / lý do hủy').fill('Đã thay đường ống nối và thử lại');await clickAndWait(op,'Báo xử lý xong, chờ xác nhận','/status');await clickAndWait(tp,'Xác nhận đã giải quyết','/status');
   console.log(`Journey ${iteration}: checkout agreement`);
   // Bilateral checkout is agreed BEFORE final calendar-day invoice is calculated.
   await caseLink(op,'landlord','contract',contract.id);await op.getByText('Đề xuất trả phòng và quyết toán',{exact:true}).click();await op.getByLabel('Ngày trả phòng').fill(today);await op.getByLabel('Hoàn cọc (đồng)').fill('500000');await op.getByLabel('Khấu trừ cọc (đồng)').fill('0');await op.getByLabel('Hiện trạng, chỉ số cuối và lý do khấu trừ').fill('Thiết bị nguyên vẹn, chỉ số cuối không tăng');await clickAndWait(op,'Gửi biên bản cho người thuê xác nhận','/checkout');

@@ -71,6 +71,39 @@ class BackendJourneyTests {
   @Autowired TestRestTemplate http;
   @Autowired ObjectMapper json;
 
+  @Autowired com.smartrent.notification.application.NotificationStreamService streams;
+
+  @Test
+  @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+  void resetSseConnectionsReleaseEmittersWithoutSerializationOrContainerLeaks(
+      org.springframework.boot.test.system.CapturedOutput output) throws Exception {
+    var token = login(DevelopmentAccount.LANDLORD_ONE);
+    var user = UUID.fromString(success(HttpMethod.GET,"/api/users/me",null,token,200).path("id").asText());
+    var origin = java.net.URI.create(http.getRootUri());
+    for (int attempt = 0; attempt < 3; attempt++) {
+      try (var socket = new java.net.Socket(origin.getHost(), origin.getPort())) {
+        socket.setSoTimeout(3000);
+        socket.setSoLinger(true, 0); // RST emulates a lost browser/mobile connection.
+        socket.getOutputStream().write(("GET /api/notifications/stream HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer "
+            + token + "\r\nAccept: text/event-stream\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        socket.getOutputStream().flush();
+        var reader = new java.io.BufferedReader(new java.io.InputStreamReader(socket.getInputStream()));
+        assertThat(reader.readLine()).contains("200");
+        String line;
+        while ((line = reader.readLine()) != null && !(line.startsWith("event:") && line.contains("connected"))) { /* HTTP chunks may split the data field. */ }
+        assertThat(line).contains("connected");
+      }
+      long deadline = System.nanoTime() + java.time.Duration.ofSeconds(3).toNanos();
+      while (streams.getActiveEmitterCount(user) != 0 && System.nanoTime() < deadline) {
+        streams.broadcast(user,Map.of("type","probe","message","synthetic disconnect probe"));
+        Thread.sleep(25);
+      }
+      assertThat(streams.getActiveEmitterCount(user)).isZero();
+      assertThat(call(HttpMethod.GET,"/api/users/me",null,token).getStatusCode().value()).isEqualTo(200);
+    }
+    assertThat(output.getAll()).doesNotContain("HttpMessageNotWritableException", "RecycleRequiredException");
+  }
+
   private static EnumMap<DevelopmentAccount, String> passwords() {
     var p = new EnumMap<DevelopmentAccount, String>(DevelopmentAccount.class);
     for (var s : DevelopmentAccount.values()) p.put(s, UUID.randomUUID().toString());
@@ -805,6 +838,91 @@ class BackendJourneyTests {
   }
 
   @Test
+  void handoverRespectsStartDateAndZeroDepositWithoutInventingReceipt() throws Exception {
+    var today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+    for (int offset : List.of(-3,0,2)) {
+      var f=fixture();var start=today.plusDays(offset);
+      var end=offset<0?today.minusDays(1):start.plusMonths(2);
+      var created=call(HttpMethod.POST,"/api/contracts",Map.of("room_id",f.room(),"tenant_profile_id",f.profile(),"start_date",start.toString(),"end_date",end.toString(),"monthly_rent",2500000,"deposit_amount",0),f.owner());
+      assertThat(created.getStatusCode().value()).isEqualTo(201);
+      var id=json.readTree(created.getBody()).path("id").asText();
+      var blocked=success(HttpMethod.POST,"/api/contracts/"+id+"/lifecycle",Map.of("action","CONFIRM_HANDOVER"),f.tenant(),422);
+      assertThat(blocked.path("error").path("code").asText()).isEqualTo("HANDOVER_SIGNATURES_REQUIRED");
+      success(HttpMethod.POST,"/api/contracts/"+id+"/lifecycle",Map.of("action","REQUEST_CONFIRMATION"),f.owner(),200);
+      success(HttpMethod.POST,"/api/contracts/"+id+"/sign",Map.of("signature","Synthetic owner signature"),f.owner(),200);
+      success(HttpMethod.POST,"/api/contracts/"+id+"/sign",Map.of("signature","Synthetic tenant signature"),f.tenant(),200);
+      var result=success(HttpMethod.POST,"/api/contracts/"+id+"/lifecycle",Map.of("action","CONFIRM_HANDOVER"),f.tenant(),offset==0?200:422);
+      if(offset!=0) {
+        assertThat(result.path("error").path("code").asText()).isEqualTo(offset>0?"HANDOVER_NOT_STARTED":"HANDOVER_CONTRACT_ENDED");
+        assertThat(success(HttpMethod.GET,"/api/contracts/"+id,null,f.tenant(),200).path("tenant_handover_at").isNull()).isTrue();
+      } else {
+        assertThat(result.path("tenant_handover_at").isNull()).isFalse();
+        var persisted=success(HttpMethod.GET,"/api/contracts/"+id,null,f.tenant(),200);
+        var repeated=success(HttpMethod.POST,"/api/contracts/"+id+"/lifecycle",Map.of("action","CONFIRM_HANDOVER"),f.tenant(),200);
+        assertThat(repeated.path("tenant_handover_at")).isEqualTo(persisted.path("tenant_handover_at"));
+      }
+      success(HttpMethod.GET,"/api/contracts/"+id+"/deposit",null,f.tenant(),404);
+    }
+  }
+
+  @Test
+  void depositInstructionsAndTenantReportKeepReceiptOwnerControlled() throws Exception {
+    var f = fixture();
+    var today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+    var created = call(HttpMethod.POST, "/api/contracts", Map.of("room_id",f.room(),
+        "tenant_profile_id",f.profile(),"start_date",today.toString(),"end_date",today.plusMonths(2).toString(),
+        "monthly_rent",3500000,"deposit_amount",3200000), f.owner());
+    assertThat(created.getStatusCode().value()).isEqualTo(201);
+    String id = json.readTree(created.getBody()).path("id").asText();
+    String path = "/api/contracts/" + id + "/deposit";
+    assertThat(success(HttpMethod.GET,path+"/payment-instructions",null,f.tenant(),200).path("status").asText()).isEqualTo("NOT_PAYABLE");
+    success(HttpMethod.POST,"/api/contracts/"+id+"/lifecycle",Map.of("action","REQUEST_CONFIRMATION"),f.owner(),200);
+    success(HttpMethod.PUT,"/api/landlords/bank-account",Map.of("bank_bin","970422","bank_name","Synthetic Bank",
+        "account_number","0123456789","account_holder_name","SYNTHETIC OWNER"),f.owner(),200);
+    var response = call(HttpMethod.GET,path+"/payment-instructions",null,f.tenant());
+    assertThat(response.getHeaders().getCacheControl()).contains("no-store");
+    var instructions = json.readTree(response.getBody());
+    assertThat(instructions.path("amount").asLong()).isEqualTo(3200000);
+    assertThat(instructions.path("status").asText()).isEqualTo("AWAITING_PAYMENT");
+    assertThat(instructions.path("bank_account").path("account_number").asText()).isEqualTo("0123456789");
+    String reference = "SD"+id.replace("-", "").toUpperCase(java.util.Locale.ROOT);
+    assertThat(instructions.path("reference").asText()).isEqualTo(reference);
+    byte[] image = Base64.getDecoder().decode(instructions.path("qr_image_data_url").asText().split(",",2)[1]);
+    var bitmap = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(image));
+    String payload = new com.google.zxing.MultiFormatReader().decode(new com.google.zxing.BinaryBitmap(
+        new com.google.zxing.common.HybridBinarizer(new com.google.zxing.client.j2se.BufferedImageLuminanceSource(bitmap)))).getText();
+    assertThat(payload).contains("970422","0123456789","54073200000",reference,"QRIBFTTA");
+    success(HttpMethod.GET,path+"/payment-instructions",null,null,401);
+    for (var account : List.of(DevelopmentAccount.LANDLORD_ONE, DevelopmentAccount.TENANT_ONE)) {
+      var other = login(account);
+      success(HttpMethod.GET,path+"/payment-instructions",null,other,404);
+      success(HttpMethod.POST,path+"/payment-report",Map.of("submission_key",UUID.randomUUID(),"revision",0),other,account == DevelopmentAccount.LANDLORD_ONE ? 403 : 404);
+    }
+    var report = Map.of("submission_key",UUID.randomUUID(),"note","Synthetic bank reference","revision",0);
+    success(HttpMethod.POST,path+"/payment-report",report,null,401);
+    success(HttpMethod.POST,path+"/payment-report",report,f.owner(),403);
+    var attempts = parallel(() -> call(HttpMethod.POST,path+"/payment-report",report,f.tenant()));
+    for (var attempt : attempts) assertThat(attempt.getStatusCode().value()).isEqualTo(200);
+    var thread = success(HttpMethod.GET,"/api/cases/contract/"+id,null,f.owner(),200);
+    assertThat(thread.path("messages").size()).isEqualTo(1);
+    assertThat(thread.path("messages").get(0).path("body").asText()).contains("3200000",reference,"chưa xác nhận");
+    success(HttpMethod.GET,path,null,f.tenant(),404);
+    success(HttpMethod.POST,path,Map.of("amount",3200000),f.tenant(),403);
+    assertThat(success(HttpMethod.GET,"/api/notifications?page_size=100",null,f.owner(),200).path("items").toString()).contains(id);
+    var stale = Map.of("submission_key",UUID.randomUUID(),"note","Retry with stale revision","revision",0);
+    success(HttpMethod.POST,path+"/payment-report",stale,f.tenant(),409);
+    success(HttpMethod.POST,path,Map.of("amount",3200000),f.owner(),201);
+    var received = success(HttpMethod.GET,path+"/payment-instructions",null,f.tenant(),200);
+    assertThat(received.path("status").asText()).isEqualTo("RECORDED");
+    assertThat(received.path("qr_image_data_url").isNull()).isTrue();
+    assertThat(received.path("receipt").path("amount").asLong()).isEqualTo(3200000);
+    success(HttpMethod.POST,path+"/payment-report",stale,f.tenant(),422);
+    var unchanged = success(HttpMethod.GET,"/api/contracts/"+id,null,f.tenant(),200);
+    assertThat(unchanged.path("status").asText()).isEqualTo("PENDING_CONFIRMATION");
+    assertThat(unchanged.path("tenant_handover_at").isNull()).isTrue();
+  }
+
+  @Test
   void endingContractRequiresDebtAndDepositSettlement() throws Exception {
     var f = fixture();
     var today = java.time.LocalDate.now();
@@ -849,6 +967,71 @@ class BackendJourneyTests {
     command(f.tenant(),contract,"/checkout/complete",Map.of("revision",1,"money_reference","Fake"),403);
     command(f.owner(),contract,"/checkout/complete",Map.of("revision",1,"money_reference","Synthetic refund"),200);
     assertThat(success(HttpMethod.GET,end,null,f.owner(),200).path("status").asText()).isEqualTo("TERMINATED");
+  }
+
+  @Test
+  void disputedCheckoutWithdrawalIsScopedRetrySafeAndAllowsRenewal() throws Exception {
+    var f = fixture();
+    var today = java.time.LocalDate.now();
+    String id = success(HttpMethod.POST, "/api/contracts", Map.of(
+        "room_id", f.room(), "tenant_profile_id", f.profile(),
+        "start_date", today.minusMonths(1).toString(), "end_date", today.minusDays(1).toString(),
+        "monthly_rent", 1000, "deposit_amount", 500), f.owner(), 201).path("id").asText();
+    success(HttpMethod.POST, "/api/contracts/"+id+"/deposit", Map.of("amount",500), f.owner(),201);
+    var beforeDeposit = success(HttpMethod.GET,"/api/contracts/"+id+"/deposit",null,f.owner(),200);
+    command(f.owner(),id,"/checkout",Map.of("revision",0,"checkout_date",today.minusDays(1).toString(),
+        "refund_amount",400,"deduction_amount",100,"note","Original inspection"),200);
+    command(f.tenant(),id,"/checkout/respond",Map.of("revision",0,"accept",false,"response","Disputed deduction"),200);
+    command(f.owner(),id,"/renewal",Map.of("end_date",today.plusYears(1).toString(),"monthly_rent",1000,"deposit_amount",500),422);
+    String path="/api/contracts/"+id+"/operations/checkout/withdraw";
+    var body=Map.of("revision",0,"submission_key",UUID.randomUUID());
+    success(HttpMethod.POST,path,body,null,401);
+    success(HttpMethod.POST,path,body,f.tenant(),403);
+    success(HttpMethod.POST,path,body,login(DevelopmentAccount.LANDLORD_ONE),404);
+    command(f.owner(),id,"/checkout/withdraw",Map.of("revision",99),409);
+    var responses=parallel(()->call(HttpMethod.POST,path,body,f.owner()));
+    assertThat(responses).allMatch(r->r.getStatusCode().value()==200);
+    var view=success(HttpMethod.GET,"/api/contracts/"+id+"/operations",null,f.tenant(),200);
+    var checkout=view.path("checkout");
+    assertThat(checkout.path("state").asText()).isEqualTo("SUPERSEDED");
+    assertThat(checkout.path("revision").asLong()).isEqualTo(1);
+    assertThat(checkout.path("note").asText()).isEqualTo("Original inspection");
+    assertThat(checkout.path("tenant_response").asText()).isEqualTo("Disputed deduction");
+    assertThat(checkout.path("refund_amount").asLong()).isEqualTo(400);
+    assertThat(view.path("checkout_history").size()).isEqualTo(1);
+    assertThat(success(HttpMethod.GET,"/api/contracts/"+id+"/deposit",null,f.owner(),200)).isEqualTo(beforeDeposit);
+    success(HttpMethod.POST,path,Map.of("revision",1,"submission_key",body.get("submission_key")),f.owner(),409);
+    command(f.tenant(),id,"/checkout/respond",Map.of("revision",0,"accept",true,"response","Late reply"),409);
+    command(f.tenant(),id,"/checkout/respond",Map.of("revision",1,"accept",true,"response","Late reply"),422);
+    var renewal=command(f.owner(),id,"/renewal",Map.of("end_date",today.plusYears(1).toString(),"monthly_rent",1000,"deposit_amount",500),200).path("renewal");
+    var next=success(HttpMethod.GET,"/api/contracts/"+renewal.path("successor_id").asText(),null,f.owner(),200);
+    assertThat(next.path("status").asText()).isEqualTo("DRAFT");
+    assertThat(next.path("start_date").asText()).isEqualTo(today.toString());
+    assertThat(success(HttpMethod.GET,"/api/contracts/"+id+"/deposit",null,f.owner(),200)).isEqualTo(beforeDeposit);
+  }
+
+  @Test
+  void proposedCheckoutCanBeWithdrawnAndReproposedButAgreedCannot() throws Exception {
+    var f=fixture();var today=java.time.LocalDate.now();
+    String id=success(HttpMethod.POST,"/api/contracts",Map.of("room_id",f.room(),"tenant_profile_id",f.profile(),
+        "start_date",today.toString(),"end_date",today.plusMonths(1).toString()),f.owner(),201).path("id").asText();
+    command(f.owner(),id,"/checkout",Map.of("revision",0,"checkout_date",today.toString(),"refund_amount",0,"deduction_amount",0,"note","First proposal"),200);
+    command(f.owner(),id,"/checkout/withdraw",Map.of("revision",0),200);
+    command(f.owner(),id,"/checkout/withdraw",Map.of("revision",1),422);
+    var view=command(f.owner(),id,"/checkout",Map.of("revision",1,"checkout_date",today.toString(),"refund_amount",0,"deduction_amount",0,"note","Replacement"),200);
+    assertThat(view.path("checkout").path("revision").asLong()).isEqualTo(2);
+    assertThat(view.path("checkout_history").size()).isEqualTo(2);
+    assertThat(view.path("checkout_history").get(1).path("note").asText()).isEqualTo("First proposal");
+    command(f.tenant(),id,"/checkout/respond",Map.of("revision",2,"accept",true,"response","Agreed"),200);
+    command(f.owner(),id,"/checkout/withdraw",Map.of("revision",2),422);
+    zeroReading(f.owner(),f.room(),id,today);
+    var bill=success(HttpMethod.POST,"/api/invoices",Map.of("contract_id",id,"billing_period",today.withDayOfMonth(1).toString(),"due_date",today.toString(),
+        "items",List.of(Map.of("category","OTHER","description","Synthetic final bill","amount",1))),f.owner(),201);
+    bill=success(HttpMethod.POST,"/api/invoices/"+bill.path("id").asText()+"/issue",Map.of("revision",0),f.owner(),200);
+    success(HttpMethod.POST,"/api/invoices/"+bill.path("id").asText()+"/receipts",Map.of("submission_key",UUID.randomUUID(),"amount",1,
+        "received_date",today.toString(),"method","CASH","reference","Synthetic settlement", "allocations",List.of(Map.of("item_id",bill.path("items").get(0).path("id").asText(),"amount",1))),f.owner(),200);
+    command(f.owner(),id,"/checkout/complete",Map.of("revision",2,"money_reference","Synthetic no deposit"),200);
+    command(f.owner(),id,"/checkout/withdraw",Map.of("revision",2),422);
   }
 
   private void markLegacyActive(String id) throws Exception {
@@ -1621,12 +1804,30 @@ class BackendJourneyTests {
     String next=renewal.path("successor_id").asText();
     assertThat(success(HttpMethod.GET,"/api/work-inbox?page_size=100",null,f.tenant(),200).toString()).contains("phương án chuyển cọc");
     assertThat(success(HttpMethod.GET,"/api/contracts/"+next,null,f.owner(),200).path("start_date").asText()).isEqualTo(today.toString());
-    command(f.tenant(),id,"/renewal/confirm",Map.of("revision",0),422);
+    assertThat(renewal.path("successor_status").asText()).isEqualTo("DRAFT");
+    assertThat(renewal.path("can_confirm_transfer").asBoolean()).isFalse();
+    String consentPath="/api/contracts/"+id+"/operations/renewal/confirm";
+    var consent=Map.of("revision",0,"submission_key",UUID.randomUUID());
+    success(HttpMethod.POST,consentPath,consent,null,401);
+    success(HttpMethod.POST,consentPath,consent,login(DevelopmentAccount.TENANT_ONE),404);
+    success(HttpMethod.POST,consentPath,consent,login(DevelopmentAccount.LANDLORD_ONE),404);
+    var error=command(f.tenant(),id,"/renewal/confirm",Map.of("revision",0),422).path("error");
+    assertThat(error.path("code").asText()).isEqualTo("RENEWAL_SIGNATURES_REQUIRED");
+    assertThat(error.path("message").asText()).contains("hai bên ký");
     success(HttpMethod.POST,"/api/contracts/"+next+"/lifecycle",Map.of("action","REQUEST_CONFIRMATION"),f.owner(),200);
     success(HttpMethod.POST,"/api/contracts/"+next+"/sign",Map.of("signature","Synthetic owner"),f.owner(),200);
+    renewal=success(HttpMethod.GET,"/api/contracts/"+next+"/operations",null,f.tenant(),200).path("renewal");
+    assertThat(renewal.path("successor_status").asText()).isEqualTo("PENDING_CONFIRMATION");
+    assertThat(renewal.path("can_confirm_transfer").asBoolean()).isFalse();
+    command(f.tenant(),id,"/renewal/confirm",Map.of("revision",0),422);
     success(HttpMethod.POST,"/api/contracts/"+next+"/sign",Map.of("signature","Synthetic tenant"),f.tenant(),200);
+    renewal=success(HttpMethod.GET,"/api/contracts/"+id+"/operations",null,f.tenant(),200).path("renewal");
+    assertThat(renewal.path("successor_status").asText()).isEqualTo("CONFIRMED");
+    assertThat(renewal.path("can_confirm_transfer").asBoolean()).isTrue();
     command(f.owner(),id,"/renewal/confirm",Map.of("revision",0),403);
-    command(f.tenant(),id,"/renewal/confirm",Map.of("revision",0),200);
+    renewal=command(f.tenant(),id,"/renewal/confirm",Map.of("revision",0),200).path("renewal");
+    assertThat(renewal.path("can_confirm_transfer").asBoolean()).isFalse();
+    assertThat(renewal.path("tenant_confirmed_at").isNull()).isFalse();
     assertThat(success(HttpMethod.GET,"/api/work-inbox?page_size=100",null,f.owner(),200).toString()).contains("đối soát chuyển cọc");
     success(HttpMethod.POST,"/api/contracts/"+next+"/deposit",Map.of("amount",300),f.owner(),422);
     command(f.owner(),id,"/renewal/apply",Map.of("revision",1,"money_reference","Hoàn chênh lệch cọc thực tế"),422);
@@ -1661,4 +1862,244 @@ class BackendJourneyTests {
     assertThat(success(HttpMethod.GET,"/api/work-inbox?page_size=100",null,f.owner(),200).toString()).contains("48 giờ");
   }
 
+  private record TechnicianSession(String id, String token) {}
+
+  private TechnicianSession technician(String owner) throws Exception {
+    String email="technician-"+UUID.randomUUID()+"@smartrent.test", password=UUID.randomUUID().toString();
+    var view=success(HttpMethod.POST,"/api/technicians/provision",Map.of("email",email,"password",password,"full_name","Thợ giả lập"),owner,201);
+    assertThat(view.toString()).doesNotContain(password,"password_hash","access_token");
+    var login=http.postForEntity("/api/auth/login",Map.of("email",email,"password",password),String.class);
+    assertThat(login.getStatusCode().value()).isEqualTo(200);
+    var session=json.readTree(login.getBody());
+    assertThat(session.path("user").path("role").asText()).isEqualTo("TECHNICIAN");
+    return new TechnicianSession(view.path("id").asText(),session.path("access_token").asText());
+  }
+
+  private String repair(Fixture f) throws Exception {
+    var today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+    success(HttpMethod.POST,"/api/contracts",Map.of("room_id",f.room(),"tenant_profile_id",f.profile(),"start_date",today.toString(),"end_date",today.plusMonths(1).toString()),f.owner(),201);
+    String id=success(HttpMethod.POST,"/api/maintenance-requests",Map.of("room_id",f.room(),"original_description","Sửa vòi nước giả lập","submission_key",UUID.randomUUID()),f.tenant(),201).path("id").asText();
+    success(HttpMethod.PATCH,"/api/maintenance-requests/"+id+"/status",Map.of("status","PROCESSING","revision",0),f.owner(),200);
+    return id;
+  }
+
+  @Test void technicianThreeRoleJourneyPreservesIsolationReviewEvidenceAndRevocation() throws Exception {
+    var f=fixture();String id=repair(f),base="/api/maintenance-requests/"+id,job="/api/technician-jobs/"+id;
+    var a=technician(f.owner());var b=technician(f.owner());var foreign=technician(login(DevelopmentAccount.LANDLORD_ONE));
+    success(HttpMethod.GET,job,null,a.token(),404);
+    success(HttpMethod.POST,base+"/assignment",Map.of("technician_id",foreign.id(),"instructions","Sai chủ quản","revision",1,"submission_key",UUID.randomUUID()),f.owner(),404);
+    var assign=Map.of("technician_id",a.id(),"instructions","Kiểm tra lúc 9 giờ","revision",1,"submission_key",UUID.randomUUID());
+    var assignment=success(HttpMethod.POST,base+"/assignment",assign,f.owner(),200);
+    assertThat(success(HttpMethod.POST,base+"/assignment",assign,f.owner(),200).path("id")).isEqualTo(assignment.path("id"));
+    assertThat(success(HttpMethod.GET,job,null,a.token(),200).toString()).doesNotContain("tenant_profile_id","monthly_rent","ai_summary");
+    success(HttpMethod.GET,job,null,b.token(),404);success(HttpMethod.GET,job,null,foreign.token(),404);
+    success(HttpMethod.GET,base,null,a.token(),403);
+    for(String path:List.of("/api/invoices","/api/payments","/api/contracts","/api/tenant-profiles","/api/rooms/"+f.room(),"/api/work-inbox","/api/analytics/financial","/api/cases/maintenance_request/"+id))
+      success(HttpMethod.GET,path,null,a.token(),403);
+    success(HttpMethod.POST,base+"/status",Map.of("status","COMPLETED"),a.token(),403);
+    success(HttpMethod.POST,base+"/classify",Map.of(),a.token(),403);
+    success(HttpMethod.POST,"/api/technicians/provision",Map.of(),a.token(),403);
+    var body=new org.springframework.util.LinkedMultiValueMap<String,Object>();
+    body.add("target_type","MAINTENANCE");body.add("target_id",id);
+    body.add("file",new org.springframework.core.io.ByteArrayResource(Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jS1sAAAAASUVORK5CYII=")){
+      @Override public String getFilename(){return "repair.png";}
+    });
+    var headers=new HttpHeaders();headers.setBearerAuth(a.token());headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+    var uploaded=http.exchange("/api/media/upload",HttpMethod.POST,new HttpEntity<>(body,headers),String.class);
+    assertThat(uploaded.getStatusCode().value()).isEqualTo(201);
+    String image=json.readTree(uploaded.getBody()).path("id").asText();
+    assertThat(call(HttpMethod.GET,"/api/media/"+image,null,b.token()).getStatusCode().value()).isEqualTo(404);
+    success(HttpMethod.GET,"/api/media/"+image,null,f.tenant(),404);
+    assertThat(success(HttpMethod.GET,"/api/media?target_type=MAINTENANCE&target_id="+id,null,f.tenant(),200).size()).isZero();
+    success(HttpMethod.GET,base+"/assignment",null,f.tenant(),403);
+    var report=Map.of("repair_amount",0,"kind","RESULT","description","Đã thay gioăng","revision",2,"submission_key",UUID.randomUUID(),"media_ids",List.of(image));
+    var repeated=parallel(()->call(HttpMethod.POST,job+"/work-reports",report,a.token()));
+    assertThat(repeated).allSatisfy(r->assertThat(r.getStatusCode().value()).isEqualTo(201));
+    String reportId=json.readTree(repeated.getFirst().getBody()).path("id").asText();
+    assertThat(json.readTree(repeated.getLast().getBody()).path("id").asText()).isEqualTo(reportId);
+    assertThat(success(HttpMethod.GET,base,null,f.owner(),200).path("status").asText()).isEqualTo("PROCESSING");
+    success(HttpMethod.DELETE,"/api/media/"+image,null,f.owner(),422);
+    success(HttpMethod.DELETE,"/api/media/"+image,null,a.token(),403);
+    success(HttpMethod.GET,base+"/work-reports",null,f.tenant(),403);
+    var review=Map.of("decision","APPROVED","reason","Đã kiểm tra, đề nghị người thuê xác nhận","revision",3,"submission_key",UUID.randomUUID());
+    var approval=parallel(()->call(HttpMethod.POST,base+"/work-reports/"+reportId+"/review",review,f.owner()));
+    assertThat(approval).allSatisfy(r->assertThat(r.getStatusCode().value()).isEqualTo(200));
+    assertThat(success(HttpMethod.GET,base,null,f.owner(),200).path("status").asText()).isEqualTo("AWAITING_CONFIRMATION");
+    assertThat(success(HttpMethod.GET,base+"/work-logs",null,f.tenant(),200).path("items").size()).isEqualTo(1);
+    assertThat(call(HttpMethod.GET,"/api/media/"+image,null,f.tenant()).getStatusCode().value()).isEqualTo(200);
+    assertThat(success(HttpMethod.GET,base+"/work-reports",null,f.owner(),200).path("items").get(0).path("media_ids").get(0).asText()).isEqualTo(image);
+    success(HttpMethod.PATCH,base+"/status",Map.of("status","COMPLETED","revision",4),f.tenant(),200);
+    success(HttpMethod.GET,job,null,a.token(),404);
+    assertThat(call(HttpMethod.GET,"/api/media/"+image,null,a.token()).getStatusCode().value()).isEqualTo(404);
+    success(HttpMethod.PATCH,base+"/status",Map.of("status","PROCESSING","revision",5,"completion_note","Cần kiểm tra thêm"),f.tenant(),200);
+    success(HttpMethod.GET,job,null,a.token(),404);
+    var reassigned=Map.of("technician_id",b.id(),"instructions","Xử lý yêu cầu mở lại","revision",6,"submission_key",UUID.randomUUID());
+    success(HttpMethod.POST,base+"/assignment",reassigned,f.owner(),200);
+    success(HttpMethod.GET,job,null,b.token(),200);success(HttpMethod.GET,job,null,a.token(),404);
+    success(HttpMethod.POST,"/api/technicians/"+b.id()+"/disable",Map.of("revision",0),login(DevelopmentAccount.LANDLORD_ONE),404);
+    success(HttpMethod.POST,"/api/technicians/"+b.id()+"/disable",Map.of("revision",0),f.owner(),200);
+    success(HttpMethod.POST,"/api/technicians/"+b.id()+"/disable",Map.of("revision",0),f.owner(),200);
+    success(HttpMethod.GET,"/api/users/me",null,b.token(),401);
+    assertThat(call(HttpMethod.GET,base+"/assignment",null,f.owner()).getBody()).isEqualTo("null");
+    try(var c=app();var s=c.createStatement()){
+      assertThatThrownBy(()->s.execute("UPDATE maintenance_work_reports SET description='changed' WHERE id='"+reportId+"'")).isInstanceOf(java.sql.SQLException.class);
+      assertThatThrownBy(()->s.execute("DELETE FROM maintenance_report_reviews WHERE report_id='"+reportId+"'")).isInstanceOf(java.sql.SQLException.class);
+    }
+  }
+
+  @Test void technicianAssignmentRacesAndRejectedReportsCannotChangeWorkflowWithoutReview() throws Exception {
+    var f=fixture();String id=repair(f),base="/api/maintenance-requests/"+id,job="/api/technician-jobs/"+id;var t=technician(f.owner());
+    var assign=Map.of("technician_id",t.id(),"instructions","Kiểm tra","revision",1,"submission_key",UUID.randomUUID());
+    var attempts=parallel(()->call(HttpMethod.POST,base+"/assignment",assign,f.owner()));
+    assertThat(attempts).allSatisfy(r->assertThat(r.getStatusCode().value()).isEqualTo(200));
+    success(HttpMethod.POST,base+"/assignment",Map.of("technician_id",t.id(),"instructions","Khác nội dung","revision",1,"submission_key",assign.get("submission_key")),f.owner(),409);
+    var result=success(HttpMethod.POST,job+"/work-reports",Map.of("repair_amount",0,"kind","RESULT","description","Đã thử","revision",2,"submission_key",UUID.randomUUID()),t.token(),201);
+    String report=result.path("id").asText();
+    success(HttpMethod.POST,base+"/work-reports/"+report+"/review",Map.of("decision","REJECTED","reason","Cần kiểm tra dưới tải","revision",3,"submission_key",UUID.randomUUID()),f.owner(),200);
+    assertThat(success(HttpMethod.GET,base,null,f.owner(),200).path("status").asText()).isEqualTo("PROCESSING");
+    assertThat(success(HttpMethod.GET,base+"/work-logs",null,f.tenant(),200).path("items").size()).isZero();
+    success(HttpMethod.POST,job+"/work-reports",Map.of("kind","PROGRESS","description","Đang thử lại","revision",3,"submission_key",UUID.randomUUID()),t.token(),409);
+    success(HttpMethod.POST,base+"/assignment/revoke",Map.of("revision",4,"submission_key",UUID.randomUUID()),f.owner(),204);
+    success(HttpMethod.POST,job+"/work-reports",Map.of("repair_amount",0,"kind","RESULT","description","Không còn được giao","revision",5,"submission_key",UUID.randomUUID()),t.token(),404);
+    try(var c=app();var statement=c.prepareStatement("SELECT count(*) FROM maintenance_assignments WHERE request_id=? AND ended_at IS NULL")){
+      statement.setObject(1,UUID.fromString(id));try(var rows=statement.executeQuery()){rows.next();assertThat(rows.getInt(1)).isZero();}
+    }
+  }
+
+  @Test void technicianConflictingCommandsAndInvalidEvidenceRollbackAtomically() throws Exception {
+    var f=fixture();String id=repair(f),base="/api/maintenance-requests/"+id,job="/api/technician-jobs/"+id;var t=technician(f.owner());
+    var attempts=parallel(()->call(HttpMethod.POST,base+"/assignment",Map.of("technician_id",t.id(),"instructions","Kiểm tra","revision",1,"submission_key",UUID.randomUUID()),f.owner()));
+    assertThat(attempts.stream().map(r->r.getStatusCode().value()).sorted().toList()).containsExactly(200,409);
+    UUID key=UUID.randomUUID();
+    success(HttpMethod.POST,job+"/work-reports",Map.of("repair_amount",0,"kind","RESULT","description","Ảnh không hợp lệ","revision",2,"submission_key",key,"media_ids",List.of(UUID.randomUUID())),t.token(),404);
+    assertThat(success(HttpMethod.GET,job+"/work-reports",null,t.token(),200).path("items").size()).isZero();
+    assertThat(success(HttpMethod.GET,base,null,f.owner(),200).path("workflow_revision").asLong()).isEqualTo(2);
+    var result=success(HttpMethod.POST,job+"/work-reports",Map.of("repair_amount",0,"kind","RESULT","description","Đã kiểm tra","revision",2,"submission_key",key),t.token(),201);
+    String report=result.path("id").asText();
+    var reviews=parallel(()->call(HttpMethod.POST,base+"/work-reports/"+report+"/review",Map.of("decision","APPROVED","reason","Xác minh","revision",3,"submission_key",UUID.randomUUID()),f.owner()));
+    assertThat(reviews.stream().map(r->r.getStatusCode().value()).sorted().toList()).containsExactly(200,409);
+    assertThat(success(HttpMethod.GET,base+"/work-logs",null,f.tenant(),200).path("items").size()).isEqualTo(1);
+    success(HttpMethod.PATCH,base+"/status",Map.of("status","PROCESSING","revision",4,"completion_note","Cần xử lý tiếp"),f.tenant(),200);
+    success(HttpMethod.GET,job,null,t.token(),404);
+    assertThat(success(HttpMethod.GET,base,null,f.owner(),200).path("status").asText()).isEqualTo("PROCESSING");
+  }
+
+  private Map<String,Object> repairPaymentInput(Map<String,?> body,String field,Object value) {
+    var changed=new HashMap<String,Object>(body);changed.put(field,value);return changed;
+  }
+
+  private String repairQr(String token,String id) throws Exception {
+    var bytes=new java.io.ByteArrayOutputStream();
+    com.google.zxing.client.j2se.MatrixToImageWriter.writeToStream(
+        new com.google.zxing.qrcode.QRCodeWriter().encode("synthetic-repair-receiving-account",com.google.zxing.BarcodeFormat.QR_CODE,240,240),"PNG",bytes);
+    var body=new org.springframework.util.LinkedMultiValueMap<String,Object>();
+    body.add("target_type","MAINTENANCE");body.add("target_id",id);
+    body.add("file",new org.springframework.core.io.ByteArrayResource(bytes.toByteArray()) {
+      @Override public String getFilename(){return "synthetic-receiving-qr.png";}
+    });
+    var headers=new HttpHeaders();headers.setBearerAuth(token);headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+    var uploaded=http.exchange("/api/media/upload",HttpMethod.POST,new HttpEntity<>(body,headers),String.class);
+    assertThat(uploaded.getStatusCode().value()).isEqualTo(201);
+    return json.readTree(uploaded.getBody()).path("id").asText();
+  }
+
+  @Test void repairPaymentRequiresTenantAcceptanceAndRecordsOneImmutableTransfer() throws Exception {
+    var f=fixture();String id=repair(f),base="/api/maintenance-requests/"+id,job="/api/technician-jobs/"+id;
+    var t=technician(f.owner());var other=technician(f.owner());
+    success(HttpMethod.POST,base+"/assignment",Map.of("technician_id",t.id(),"instructions","Kiểm tra synthetic","revision",1,"submission_key",UUID.randomUUID()),f.owner(),200);
+    String qr=repairQr(t.token(),id);
+    var report=success(HttpMethod.POST,job+"/work-reports",Map.of("kind","RESULT","description","Đã thay van synthetic","repair_amount",250000,"payment_qr_media_id",qr,"revision",2,"submission_key",UUID.randomUUID()),t.token(),201);
+    String reportId=report.path("id").asText(),pay=base+"/repair-payments/"+reportId+"/confirm";
+    success(HttpMethod.POST,job+"/work-reports",Map.of("kind","PROGRESS","description","Không được công khai QR như ảnh sửa chữa","media_ids",List.of(qr),"revision",3,"submission_key",UUID.randomUUID()),t.token(),400);
+    var data=Map.of("revision",5,"submission_key",UUID.randomUUID(),"transfer_reference","SYNTHETIC-TRANSFER-01","note","Đã đối chiếu","confirmed",true);
+    success(HttpMethod.PATCH,base+"/status",Map.of("status","AWAITING_CONFIRMATION","revision",3,"completion_note","Không được bỏ qua duyệt báo cáo"),f.owner(),422);
+    success(HttpMethod.POST,pay,repairPaymentInput(data,"revision",3),f.owner(),422);
+    success(HttpMethod.POST,base+"/work-reports/"+reportId+"/review",Map.of("decision","APPROVED","reason","Đã xem kết quả","revision",3,"submission_key",UUID.randomUUID()),f.owner(),200);
+    success(HttpMethod.POST,pay,repairPaymentInput(data,"revision",4),f.owner(),422);
+    success(HttpMethod.GET,base+"/repair-payments",null,f.tenant(),403);
+    success(HttpMethod.GET,base+"/repair-payments",null,t.token(),403);
+    success(HttpMethod.GET,base+"/repair-payments",null,login(DevelopmentAccount.LANDLORD_ONE),404);
+    success(HttpMethod.GET,"/api/media/"+qr,null,f.tenant(),404);
+    success(HttpMethod.DELETE,"/api/media/"+qr,null,f.owner(),422);
+    assertThat(success(HttpMethod.GET,"/api/technician-repair-payments",null,other.token(),200).path("items")).isEmpty();
+    success(HttpMethod.PATCH,base+"/status",Map.of("status","COMPLETED","revision",4,"completion_note","Đã thử, không còn rò"),f.tenant(),200);
+    var ready=success(HttpMethod.GET,base+"/repair-payments",null,f.owner(),200).path("items").get(0);
+    assertThat(ready.path("status").asText()).isEqualTo("READY_TO_PAY");
+    assertThat(ready.path("tenant_feedback").path("note").asText()).isEqualTo("Đã thử, không còn rò");
+    success(HttpMethod.POST,pay,data,f.tenant(),403);success(HttpMethod.POST,pay,data,t.token(),403);
+    success(HttpMethod.POST,pay,data,login(DevelopmentAccount.LANDLORD_ONE),404);
+    success(HttpMethod.POST,pay,repairPaymentInput(data,"confirmed",false),f.owner(),400);
+    success(HttpMethod.POST,pay,repairPaymentInput(data,"revision",4),f.owner(),409);
+    var parallel=parallel(()->call(HttpMethod.POST,pay,data,f.owner()));
+    assertThat(parallel).allSatisfy(r->assertThat(r.getStatusCode().value()).isEqualTo(200));
+    assertThat(json.readTree(parallel.getFirst().getBody()).path("receipt").path("amount").asLong()).isEqualTo(250000);
+    success(HttpMethod.POST,pay,repairPaymentInput(data,"note","Thay đổi nội dung"),f.owner(),409);
+    success(HttpMethod.POST,pay,repairPaymentInput(data,"submission_key",UUID.randomUUID()),f.owner(),409);
+    success(HttpMethod.GET,job,null,t.token(),404);
+    var summary=success(HttpMethod.GET,"/api/technician-repair-payments",null,t.token(),200).path("items").get(0);
+    assertThat(summary.path("status").asText()).isEqualTo("PAID");
+    assertThat(summary.path("payment_qr_media_id").isNull()).isTrue();
+    assertThat(summary.path("tenant_feedback").isNull()).isTrue();
+    assertThat(summary.toString()).doesNotContain("tenant_profile_id","address","room_code","Đã thử, không còn rò");
+    success(HttpMethod.PATCH,base+"/status",Map.of("status","PROCESSING","revision",5,"completion_note","Kiểm tra lại sau thanh toán"),f.tenant(),200);
+    // A lost-response retry still reads the original receipt after a later reopen.
+    assertThat(success(HttpMethod.POST,pay,data,f.owner(),200).path("status").asText()).isEqualTo("PAID");
+    try(var c=app();var s=c.createStatement()) {
+      assertThatThrownBy(()->s.execute("UPDATE repair_payment_receipts SET amount=1 WHERE report_id='"+reportId+"'")).isInstanceOf(java.sql.SQLException.class);
+      assertThatThrownBy(()->s.execute("DELETE FROM repair_payment_receipts WHERE report_id='"+reportId+"'")).isInstanceOf(java.sql.SQLException.class);
+      try(var rows=s.executeQuery("SELECT count(*) FROM repair_payment_receipts WHERE report_id='"+reportId+"'")){rows.next();assertThat(rows.getInt(1)).isEqualTo(1);}
+    }
+    var notices=success(HttpMethod.GET,"/api/notifications?page_size=100",null,t.token(),200);
+    assertThat(notices.toString()).contains("REPAIR_PAYMENT_RECORDED");
+  }
+
+  @Test void repairPaymentRejectsInvalidCostsForeignQrAndNeverPaysAnOldAcceptanceCycle() throws Exception {
+    var f=fixture();String id=repair(f),base="/api/maintenance-requests/"+id,job="/api/technician-jobs/"+id;var t=technician(f.owner());
+    success(HttpMethod.POST,base+"/assignment",Map.of("technician_id",t.id(),"instructions","Kiểm tra","revision",1,"submission_key",UUID.randomUUID()),f.owner(),200);
+    String qr=repairQr(t.token(),id);
+    var body=new HashMap<String,Object>(Map.of("kind","RESULT","description","Đã xử lý","revision",2,"submission_key",UUID.randomUUID()));
+    success(HttpMethod.POST,job+"/work-reports",body,t.token(),400);
+    for(Object amount:List.of(-1,1.5,1000000000000L)) {
+      body.put("repair_amount",amount);body.put("payment_qr_media_id",qr);
+      success(HttpMethod.POST,job+"/work-reports",body,t.token(),400);
+    }
+    body.put("repair_amount",100000);body.remove("payment_qr_media_id");
+    success(HttpMethod.POST,job+"/work-reports",body,t.token(),400);
+    body.put("payment_qr_media_id",UUID.randomUUID());
+    success(HttpMethod.POST,job+"/work-reports",body,t.token(),404);
+    body.put("payment_qr_media_id",repairQr(f.owner(),id));
+    success(HttpMethod.POST,job+"/work-reports",body,t.token(),404);
+    assertThat(success(HttpMethod.GET,job+"/work-reports",null,t.token(),200).path("items")).isEmpty();
+    body.put("payment_qr_media_id",qr);
+    String report=success(HttpMethod.POST,job+"/work-reports",body,t.token(),201).path("id").asText();
+    success(HttpMethod.POST,base+"/work-reports/"+report+"/review",Map.of("decision","APPROVED","reason","Đề nghị nghiệm thu","revision",3,"submission_key",UUID.randomUUID()),f.owner(),200);
+    success(HttpMethod.PATCH,base+"/status",Map.of("status","PROCESSING","revision",4,"completion_note","Vẫn rò nước"),f.tenant(),200);
+    var rejected=success(HttpMethod.GET,base+"/repair-payments",null,f.owner(),200).path("items").get(0);
+    assertThat(rejected.path("status").asText()).isEqualTo("SUPERSEDED");
+    assertThat(rejected.path("tenant_feedback").path("note").asText()).isEqualTo("Vẫn rò nước");
+    success(HttpMethod.POST,base+"/repair-payments/"+report+"/confirm",Map.of("revision",5,"submission_key",UUID.randomUUID(),"transfer_reference","blocked","confirmed",true),f.owner(),422);
+    success(HttpMethod.PATCH,base+"/status",Map.of("status","AWAITING_CONFIRMATION","revision",5,"completion_note","Chủ trọ tự sửa tiếp"),f.owner(),200);
+    success(HttpMethod.PATCH,base+"/status",Map.of("status","COMPLETED","revision",6),f.tenant(),200);
+    success(HttpMethod.POST,base+"/repair-payments/"+report+"/confirm",Map.of("revision",7,"submission_key",UUID.randomUUID(),"transfer_reference","blocked-later-cycle","confirmed",true),f.owner(),422);
+  }
+
+  @Test void repairPaymentCompetingConfirmationsCannotRecordTwoTransfers() throws Exception {
+    var f=fixture();String id=repair(f),base="/api/maintenance-requests/"+id,job="/api/technician-jobs/"+id;var t=technician(f.owner());
+    success(HttpMethod.POST,base+"/assignment",Map.of("technician_id",t.id(),"instructions","Kiểm tra","revision",1,"submission_key",UUID.randomUUID()),f.owner(),200);
+    String qr=repairQr(t.token(),id);
+    String report=success(HttpMethod.POST,job+"/work-reports",Map.of("kind","RESULT","description","Hoàn tất","revision",2,"submission_key",UUID.randomUUID(),"repair_amount",100000,"payment_qr_media_id",qr),t.token(),201).path("id").asText();
+    success(HttpMethod.POST,base+"/work-reports/"+report+"/review",Map.of("decision","APPROVED","reason","Đã kiểm tra","revision",3,"submission_key",UUID.randomUUID()),f.owner(),200);
+    success(HttpMethod.PATCH,base+"/status",Map.of("status","COMPLETED","revision",4),f.tenant(),200);
+    var results=parallel(()->call(HttpMethod.POST,base+"/repair-payments/"+report+"/confirm",Map.of("revision",5,"submission_key",UUID.randomUUID(),"transfer_reference","SYNTHETIC-RACE","confirmed",true),f.owner()));
+    assertThat(results.stream().map(r->r.getStatusCode().value()).sorted().toList()).containsExactly(200,409);
+  }
+
+  @Test void repairPaymentQrCannotReuseRepairEvidenceAlreadyVisibleToTenant() throws Exception {
+    var f=fixture();String id=repair(f),base="/api/maintenance-requests/"+id,job="/api/technician-jobs/"+id;var t=technician(f.owner());
+    success(HttpMethod.POST,base+"/assignment",Map.of("technician_id",t.id(),"instructions","Kiểm tra","revision",1,"submission_key",UUID.randomUUID()),f.owner(),200);
+    String image=repairQr(t.token(),id);
+    success(HttpMethod.POST,job+"/work-reports",Map.of("kind","PROGRESS","description","Ảnh công việc","media_ids",List.of(image),"revision",2,"submission_key",UUID.randomUUID()),t.token(),201);
+    success(HttpMethod.POST,job+"/work-reports",Map.of("kind","RESULT","description","Hoàn tất","repair_amount",100000,"payment_qr_media_id",image,"revision",3,"submission_key",UUID.randomUUID()),t.token(),400);
+    assertThat(success(HttpMethod.GET,base,null,f.owner(),200).path("workflow_revision").asLong()).isEqualTo(3);
+  }
 }

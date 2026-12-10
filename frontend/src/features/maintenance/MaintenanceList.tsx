@@ -1,3 +1,4 @@
+import { TechnicianAssignmentPanel } from '../technicians/TechnicianAssignmentPanel';
 import { Link } from 'react-router-dom';
 import { MaintenanceActions } from './MaintenanceActions';
 import { MaintenanceAttachments } from './MaintenanceAttachments';
@@ -235,6 +236,7 @@ export const MaintenanceList: React.FC = () => {
                     Nhật ký sửa chữa
                   </Button>
                 </div>
+                <TechnicianAssignmentPanel key={item.id} item={item} />
                 <MaintenanceActions item={item} owner/>
                 <Link className="text-link mt-3 inline-flex min-h-11 items-center text-sm" to={`/cases/maintenance_request/${item.id}`}>Mở hồ sơ & trao đổi</Link>
                 <MaintenanceAttachments id={item.id}/>

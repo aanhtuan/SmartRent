@@ -23,10 +23,12 @@ export const utilityApi = {
     });
   },
 
-  getLatestReading: async (roomId: string): Promise<MeterReading> => {
-    return apiClient<MeterReading>(`/api/rooms/${roomId}/latest-meter-reading`, {
+  getLatestReading: async (roomId: string): Promise<MeterReading | null> => {
+    // A visible room with no reading returns HTTP 200 with an empty body.
+    // Query data must be explicit null: undefined is treated as a failed query.
+    return (await apiClient<MeterReading | null>(`/api/rooms/${roomId}/latest-meter-reading`, {
       method: 'GET',
-    });
+    })) ?? null;
   },
 
   recordReading: async (data: MeterReadingCreateRequest): Promise<MeterReading> => {

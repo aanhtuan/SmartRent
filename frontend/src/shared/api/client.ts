@@ -16,6 +16,11 @@ export const onUnauthorized = (listener: (() => void) | null) => {
   unauthorizedListener = listener;
 };
 
+export function invalidateSession() {
+  setAccessToken(null);
+  unauthorizedListener?.();
+}
+
 export interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined | null>;
 }
@@ -92,10 +97,7 @@ export async function apiClient<T>(path: string, options: RequestOptions = {}): 
     }
 
     if (response.status === 401) {
-      setAccessToken(null);
-      if (unauthorizedListener) {
-        unauthorizedListener();
-      }
+      invalidateSession();
     }
 
     throw new ApiError(response.status, errorCode, errorMessage);

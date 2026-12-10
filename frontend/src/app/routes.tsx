@@ -1,3 +1,6 @@
+import { roleHome } from '../shared/utils/roleHome';
+import { TechniciansPage } from '../features/technicians/TechniciansPage';
+import { TechnicianJobsPage } from '../features/technicians/TechnicianJobsPage';
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '../shared/context/AuthContext';
@@ -30,8 +33,12 @@ const InvoiceLedger = React.lazy(() => import('../features/payments/InvoiceLedge
 const RootRedirect: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  if (user?.role === 'LANDLORD') return <Navigate to="/landlord/dashboard" replace />;
-  return <Navigate to="/tenant/dashboard" replace />;
+  return <Navigate to={user ? roleHome[user.role] : '/login'} replace />;
+};
+
+const RentalRole: React.FC<{children: React.ReactNode}> = ({children}) => {
+  const {user} = useAuth();
+  return user?.role === 'TECHNICIAN' ? <Navigate to="/technician/jobs" replace /> : <>{children}</>;
 };
 
 const NotFoundPage: React.FC = () => {
@@ -67,6 +74,8 @@ export const AppRoutes: React.FC = () => {
         }
       >
         <Route path="/tenant/utility-insights" element={<RoleGuard allowedRole="TENANT"><UtilityInsightsPage /></RoleGuard>} />
+        <Route path="/landlord/technicians" element={<RoleGuard allowedRole="LANDLORD"><TechniciansPage /></RoleGuard>} />
+        <Route path="/technician/jobs" element={<RoleGuard allowedRole="TECHNICIAN"><TechnicianJobsPage /></RoleGuard>} />
         {/* Landlord-only routes */}
         <Route path="/landlord/utilities" element={<RoleGuard allowedRole="LANDLORD"><UtilitiesPage /></RoleGuard>} />
         <Route
@@ -169,8 +178,8 @@ export const AppRoutes: React.FC = () => {
         />
 
         {/* Shared Authenticated routes */}
-        <Route path="/cases/:type/:id" element={<CasePage />} />
-        <Route path="/invoices" element={<InvoiceLedger />} />
+        <Route path="/cases/:type/:id" element={<RentalRole><CasePage /></RentalRole>} />
+        <Route path="/invoices" element={<RentalRole><InvoiceLedger /></RentalRole>} />
         <Route path="/notifications" element={<NotificationsPage />} />
       </Route>
 

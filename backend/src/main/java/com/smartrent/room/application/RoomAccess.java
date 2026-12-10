@@ -77,8 +77,19 @@ public class RoomAccess {
         : guard.occupied(r.id) ? "OCCUPIED" : "AVAILABLE";
   }
 
+  public record RepairLocation(String roomCode, String propertyName, String address) {}
+
+  /** Minimal location only; callers must authorize the maintenance assignment first. */
+  @Transactional(readOnly = true)
+  public RepairLocation repairLocation(UUID id) {
+    var room = internal(id);
+    var property = properties.internal(room.propertyId);
+    return new RepairLocation(room.roomCode, property.name, property.address);
+  }
+
   @Transactional(readOnly = true)
   public Room visible(UUID id, Actor a) {
+    a.requireRentalRole();
     if (a.landlord()) return owned(id, a);
     if (!active(id) || !guard.entitled(id, a.id())) throw ApiFailure.missing();
     return internal(id);

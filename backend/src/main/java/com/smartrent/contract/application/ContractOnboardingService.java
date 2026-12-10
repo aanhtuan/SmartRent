@@ -69,14 +69,7 @@ public class ContractOnboardingService {
         c.status = "CANCELLED";
       }
       case "CONFIRM_HANDOVER" -> {
-        if (!"CONFIRMED".equals(c.status)
-            || LocalDate.now(clock).isBefore(c.startDate)
-            || LocalDate.now(clock).isAfter(c.endDate)) throw ApiFailure.state();
-        var d = inventory.getDepositByContract(a, id);
-        if (c.depositAmount == null
-            || c.depositAmount > 0
-                && (d == null || !"HELD".equals(d.status) || d.amount < c.depositAmount))
-          throw ApiFailure.state();
+        requireHandoverReady(a, c);
         if (a.landlord()) {
           if (c.landlordHandoverAt == null) c.landlordHandoverAt = Instant.now(clock);
         } else if (c.tenantHandoverAt == null) c.tenantHandoverAt = Instant.now(clock);
@@ -105,5 +98,24 @@ public class ContractOnboardingService {
     events.publishEvent(
         new BusinessNotice(a.landlord()?tenants.user(c.tenantProfileId):rooms.owner(c.roomId), "CONTRACT_EVENT", "contract", c.id));
     return c;
+  }
+
+  private void requireHandoverReady(Actor actor, Contract contract) {
+    if (!"CONFIRMED".equals(contract.status))
+      throw new ApiFailure(422, "HANDOVER_SIGNATURES_REQUIRED",
+          "Cần hai bên ký xác nhận hợp đồng trước khi bàn giao hoặc nhận phòng.");
+    var today = LocalDate.now(clock);
+    if (today.isBefore(contract.startDate))
+      throw new ApiFailure(422, "HANDOVER_NOT_STARTED",
+          "Chưa đến ngày bắt đầu hợp đồng. Chỉ xác nhận bàn giao hoặc nhận phòng từ ngày "
+              + contract.startDate.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ".");
+    if (today.isAfter(contract.endDate))
+      throw new ApiFailure(422, "HANDOVER_CONTRACT_ENDED",
+          "Hợp đồng đã hết hạn, không thể xác nhận bàn giao hoặc nhận phòng.");
+    var deposit = inventory.getDepositByContract(actor, contract.id);
+    if (contract.depositAmount == null || contract.depositAmount > 0
+        && (deposit == null || !"HELD".equals(deposit.status) || deposit.amount < contract.depositAmount))
+      throw new ApiFailure(422, "HANDOVER_DEPOSIT_REQUIRED",
+          "Chủ trọ cần ghi nhận đủ tiền cọc thực nhận theo hợp đồng trước khi hai bên xác nhận bàn giao hoặc nhận phòng.");
   }
 }

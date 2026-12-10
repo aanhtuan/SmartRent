@@ -1,8 +1,13 @@
+import { collectPages } from '../../shared/hooks/useLandlordWorkspace';
+import { Contract } from '../../shared/types';
+import { businessDate } from '../../shared/utils/businessDate';
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { utilityApi, contractApi } from '../../shared/api';
 import { Dialog, Button, Input, Select } from '../../shared/components/ui';
 import { Zap, Droplet } from 'lucide-react';
+
+const EMPTY_CONTRACTS: Contract[] = [];
 
 interface MeterReadingModalProps {
   isOpen: boolean;
@@ -20,7 +25,7 @@ export const MeterReadingModal: React.FC<MeterReadingModalProps> = ({
   roomCode: initialRoomCode,
 }) => {
   const queryClient = useQueryClient();
-  const today = new Date().toISOString().split('T')[0];
+  const today = businessDate();
   const currentMonthFirstDay = `${today.substring(0, 7)}-01`;
 
   const [selectedContractId, setSelectedContractId] = useState(initialContractId || '');
@@ -36,11 +41,11 @@ export const MeterReadingModal: React.FC<MeterReadingModalProps> = ({
   // Fetch active contracts if contractId not provided
   const { data: contractsData } = useQuery({
     queryKey: ['contracts', 'active-for-reading'],
-    queryFn: () => contractApi.list({ status: 'ACTIVE', page: 1, page_size: 100 }),
+    queryFn: async () => ({ items: await collectPages(page => contractApi.list({ status: 'ACTIVE', page, page_size: 100 })) }),
     enabled: isOpen && !initialContractId,
   });
 
-  const contracts = contractsData?.items ?? [];
+  const contracts = contractsData?.items ?? EMPTY_CONTRACTS;
 
   useEffect(() => {
     if (initialContractId) {

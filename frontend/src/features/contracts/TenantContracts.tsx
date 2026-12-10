@@ -10,11 +10,12 @@ import {
   Skeleton,
   EmptyState,
   ErrorState,
+  Button,
 } from '../../shared/components/ui';
 import { contractStatusMap, formatDate } from '../../shared/utils/format';
 import { ContractPrintModal } from './ContractPrintModal';
 import { Contract } from '../../shared/types';
-import { FileText, Calendar, ShieldCheck } from 'lucide-react';
+import { FileText, Calendar, ShieldCheck, ArrowUpRight } from 'lucide-react';
 
 export const TenantContracts: React.FC = () => {
   const [selectedPrintContract, setSelectedPrintContract] = React.useState<Contract | null>(null);
@@ -101,10 +102,24 @@ export const TenantContracts: React.FC = () => {
                   <ShieldCheck className="w-4 h-4 text-primary" />
                   <span>Theo dõi trạng thái xác nhận và bàn giao của hợp đồng</span>
                 </div>
-                <button className="mt-3 border rounded p-2" onClick={()=>setSelectedPrintContract(c)}>Xem văn bản / Ký hợp đồng</button>
-                <Link className="text-link mt-4 inline-flex min-h-11 items-center text-sm" to={`/cases/contract/${c.id}`}>Mở hồ sơ, trao đổi & quyết toán</Link>
+                <div className="my-5 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                  <Button
+                    variant="outline"
+                    leftIcon={<FileText className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => setSelectedPrintContract(c)}
+                  >
+                    Xem văn bản / Ký hợp đồng
+                  </Button>
+                  <Link
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary-soft px-4 py-2 text-sm font-medium text-primary-active transition-colors duration-150 hover:bg-primary-soft/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                    to={`/cases/contract/${c.id}`}
+                  >
+                    <span>Mở hồ sơ, trao đổi & quyết toán</span>
+                    <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  </Link>
+                </div>
                 <ContractLifecycle contract={c} owner={false}/>
-                  <ContractResidents contract={c} owner={false}/>
+                <ContractResidents contract={c} owner={false}/>
               </Card>
             );
           })}

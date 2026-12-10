@@ -19,7 +19,7 @@
         <maven-enforcer-plugin.version>3.6.2</maven-enforcer-plugin.version>
         <bouncycastle.version>1.86</bouncycastle.version>
         <!-- Compatible patch overrides after the 2026-10-25 dependency review. -->
-        <tomcat.version>10.1.61</tomcat.version>
+        <tomcat.version>10.1.62</tomcat.version>
         <jackson-bom.version>2.21.8</jackson-bom.version>
         <postgresql.version>42.7.14</postgresql.version>
         <log4j2.version>2.25.5</log4j2.version>

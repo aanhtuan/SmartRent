@@ -36,6 +36,7 @@ public class CaseAccess {
   }
 
   public Participants visible(Actor a, String type, UUID id) {
+    a.requireRentalRole();
     if (type == null || id == null) throw ApiFailure.invalid();
     if (type.equals("maintenance_request")) {
       var m = maintenance.visible(id, a);

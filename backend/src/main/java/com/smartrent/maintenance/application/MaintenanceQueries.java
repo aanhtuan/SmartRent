@@ -47,6 +47,7 @@ public class MaintenanceQueries {
 
   @Transactional(readOnly = true)
   public Maintenance visible(UUID id, Actor a) {
+    a.requireRentalRole();
     var m = repo.find(id, false);
     if (m == null) throw ApiFailure.missing();
     if (a.landlord()) rooms.owned(m.roomId, a);
@@ -57,6 +58,7 @@ public class MaintenanceQueries {
   @Transactional(readOnly = true)
   public PageResponse<Maintenance> list(
       Actor a, UUID room, String status, int page, int size, String priority) {
+    a.requireRentalRole();
     if (room != null) {
       if (a.landlord()) rooms.owned(room, a);
       else if (!repo.canFilterRoom(room, a.id())) rooms.visible(room, a);

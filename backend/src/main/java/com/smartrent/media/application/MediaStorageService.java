@@ -28,6 +28,8 @@ public class MediaStorageService {
           "application/pdf");
 
   private static final long MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
+  private static final java.util.regex.Pattern STORAGE_KEY = java.util.regex.Pattern.compile(
+      "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.(jpg|png|webp|gif|mp4|pdf)");
 
   public MediaStorageService(
       MediaRepository repo,
@@ -62,6 +64,8 @@ public class MediaStorageService {
     }
 
     access.target(actor,targetType,targetId,true);
+    if(actor.technician() && !contentType.toLowerCase(java.util.Locale.ROOT).startsWith("image/"))
+      throw ApiFailure.invalid();
     String ext=switch(contentType.toLowerCase(java.util.Locale.ROOT)) {
       case "image/jpeg" -> ".jpg";case "image/png" -> ".png";case "image/webp" -> ".webp";
       case "image/gif" -> ".gif";case "video/mp4" -> ".mp4";default -> ".pdf";
@@ -82,7 +86,7 @@ public class MediaStorageService {
     mf.targetType = targetType;
     mf.targetId = targetId;
     mf.fileName = originalFilename != null ? originalFilename : storedName;
-    mf.filePath = targetFile.toString();
+    mf.filePath = storedName;
     mf.mimeType = contentType;
     mf.fileSize = bytes.length;
 
@@ -98,17 +102,34 @@ public class MediaStorageService {
     var mf = repo.find(id);
     if (mf == null) throw ApiFailure.missing();
     access.target(actor,mf.targetType,mf.targetId,false);
+    if(!access.visible(actor,mf))throw ApiFailure.missing();
     return mf;
   }
 
   @Transactional(readOnly = true)
   public byte[] getFileContent(UUID id, Actor actor) {
     var mf = getMetadata(id,actor);
-    try {
-      var path=Paths.get(mf.filePath).toAbsolutePath().normalize();
-      if(!path.startsWith(storageDir))throw ApiFailure.missing();
-      return Files.readAllBytes(path);
+    try (var input = Files.newInputStream(storagePath(mf.filePath), LinkOption.NOFOLLOW_LINKS)) {
+      return input.readAllBytes();
     } catch (IOException e) {
+      throw ApiFailure.missing();
+    }
+  }
+
+  /** Resolve legacy host paths by their generated blob key, only inside this upload root. */
+  private Path storagePath(String storedPath) {
+    try {
+      Path original = Paths.get(storedPath);
+      if (original.getFileName() == null || !original.equals(original.normalize())
+          || !original.isAbsolute() && original.getNameCount() != 1) {
+        throw ApiFailure.missing();
+      }
+      String key = original.getFileName().toString();
+      if (!STORAGE_KEY.matcher(key).matches()) throw ApiFailure.missing();
+      Path path = storageDir.resolve(key);
+      if (Files.isSymbolicLink(path)) throw ApiFailure.missing();
+      return path;
+    } catch (InvalidPathException | NullPointerException failure) {
       throw ApiFailure.missing();
     }
   }
@@ -117,18 +138,33 @@ public class MediaStorageService {
   public List<MediaFile> listByTarget(String targetType, UUID targetId, Actor actor) {
     if (targetType == null || targetId == null) throw ApiFailure.invalid();
     access.target(actor,targetType,targetId,false);
-    return repo.findByTarget(targetType, targetId);
+    return repo.findByTarget(targetType, targetId).stream().filter(file -> access.visible(actor,file)).toList();
+  }
+
+  /** Locks files until the caller commits its report, preventing concurrent evidence deletion. */
+  @Transactional
+  public void repairEvidence(Actor actor, UUID request, java.util.List<UUID> ids) {
+    for (UUID id : ids.stream().sorted().toList()) {
+      var file = repo.lock(id);
+      if(file == null || !"MAINTENANCE".equals(file.targetType) || !request.equals(file.targetId)
+          || !actor.id().equals(file.uploaderUserId) || !file.mimeType.startsWith("image/")) throw ApiFailure.missing();
+      access.target(actor,"MAINTENANCE",request,false);
+    }
   }
 
   @Transactional
   public void delete(UUID id, Actor actor) {
-    var mf = getMetadata(id,actor);
+    if(actor.technician())throw new ApiFailure(403,"FORBIDDEN","Submitted evidence cannot be deleted.");
+    var mf = repo.lock(id);
+    if(mf==null)throw ApiFailure.missing();
     access.target(actor,mf.targetType,mf.targetId,true);
+    access.deletable(id);
     if (!mf.uploaderUserId.equals(actor.id()) && !actor.landlord()) {
       throw new ApiFailure(403, "FORBIDDEN", "Access denied.");
     }
+    Path path = storagePath(mf.filePath);
     try {
-      Files.deleteIfExists(Paths.get(mf.filePath));
+      Files.deleteIfExists(path);
     } catch (IOException ignored) {}
     repo.delete(id);
   }

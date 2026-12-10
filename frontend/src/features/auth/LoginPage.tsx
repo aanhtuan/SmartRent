@@ -1,3 +1,4 @@
+import { roleHome } from '../../shared/utils/roleHome';
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../shared/context/AuthContext';
@@ -32,10 +33,8 @@ export const LoginPage: React.FC = () => {
       // Redirect to the originally intended page or the role-specific dashboard
       if (from && from !== '/login') {
         navigate(from, { replace: true });
-      } else if (user.role === 'LANDLORD') {
-        navigate('/landlord/dashboard', { replace: true });
       } else {
-        navigate('/tenant/dashboard', { replace: true });
+        navigate(roleHome[user.role], { replace: true });
       }
     } catch (err: unknown) {
       if (err instanceof ApiError) {
@@ -72,7 +71,7 @@ export const LoginPage: React.FC = () => {
           <div className="mb-6">
             <h3 className="text-xl font-semibold text-ink">Đăng nhập tài khoản</h3>
             <p className="text-xs text-ink-secondary mt-1">
-              Đăng nhập bằng tài khoản quản lý hoặc khách thuê được cấp
+              Đăng nhập bằng tài khoản chủ trọ, người thuê hoặc thợ được cấp
             </p>
           </div>
 

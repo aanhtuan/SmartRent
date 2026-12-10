@@ -51,8 +51,18 @@ public class ApiExceptionHandler {
         .body(ApiErrors.body("VALIDATION_ERROR", "Unsupported media type."));
   }
 
+  @ExceptionHandler({
+    org.springframework.web.context.request.async.AsyncRequestNotUsableException.class,
+    org.springframework.web.context.request.async.AsyncRequestTimeoutException.class
+  })
+  void disconnected(Exception ex) {
+    // The async response is no longer writable. Durable notifications survive reconnect.
+  }
+
   @ExceptionHandler(Exception.class)
-  ResponseEntity<?> unknown(Exception ex) {
+  ResponseEntity<?> unknown(Exception ex, jakarta.servlet.http.HttpServletResponse response) {
+    if (response.isCommitted()
+        || org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE.equals(response.getContentType())) return null;
     return ResponseEntity.internalServerError()
         .body(ApiErrors.body("INTERNAL_ERROR", "Request could not be completed."));
   }

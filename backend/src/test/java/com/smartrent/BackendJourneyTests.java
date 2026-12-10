@@ -838,6 +838,91 @@ class BackendJourneyTests {
   }
 
   @Test
+  void handoverRespectsStartDateAndZeroDepositWithoutInventingReceipt() throws Exception {
+    var today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+    for (int offset : List.of(-3,0,2)) {
+      var f=fixture();var start=today.plusDays(offset);
+      var end=offset<0?today.minusDays(1):start.plusMonths(2);
+      var created=call(HttpMethod.POST,"/api/contracts",Map.of("room_id",f.room(),"tenant_profile_id",f.profile(),"start_date",start.toString(),"end_date",end.toString(),"monthly_rent",2500000,"deposit_amount",0),f.owner());
+      assertThat(created.getStatusCode().value()).isEqualTo(201);
+      var id=json.readTree(created.getBody()).path("id").asText();
+      var blocked=success(HttpMethod.POST,"/api/contracts/"+id+"/lifecycle",Map.of("action","CONFIRM_HANDOVER"),f.tenant(),422);
+      assertThat(blocked.path("error").path("code").asText()).isEqualTo("HANDOVER_SIGNATURES_REQUIRED");
+      success(HttpMethod.POST,"/api/contracts/"+id+"/lifecycle",Map.of("action","REQUEST_CONFIRMATION"),f.owner(),200);
+      success(HttpMethod.POST,"/api/contracts/"+id+"/sign",Map.of("signature","Synthetic owner signature"),f.owner(),200);
+      success(HttpMethod.POST,"/api/contracts/"+id+"/sign",Map.of("signature","Synthetic tenant signature"),f.tenant(),200);
+      var result=success(HttpMethod.POST,"/api/contracts/"+id+"/lifecycle",Map.of("action","CONFIRM_HANDOVER"),f.tenant(),offset==0?200:422);
+      if(offset!=0) {
+        assertThat(result.path("error").path("code").asText()).isEqualTo(offset>0?"HANDOVER_NOT_STARTED":"HANDOVER_CONTRACT_ENDED");
+        assertThat(success(HttpMethod.GET,"/api/contracts/"+id,null,f.tenant(),200).path("tenant_handover_at").isNull()).isTrue();
+      } else {
+        assertThat(result.path("tenant_handover_at").isNull()).isFalse();
+        var persisted=success(HttpMethod.GET,"/api/contracts/"+id,null,f.tenant(),200);
+        var repeated=success(HttpMethod.POST,"/api/contracts/"+id+"/lifecycle",Map.of("action","CONFIRM_HANDOVER"),f.tenant(),200);
+        assertThat(repeated.path("tenant_handover_at")).isEqualTo(persisted.path("tenant_handover_at"));
+      }
+      success(HttpMethod.GET,"/api/contracts/"+id+"/deposit",null,f.tenant(),404);
+    }
+  }
+
+  @Test
+  void depositInstructionsAndTenantReportKeepReceiptOwnerControlled() throws Exception {
+    var f = fixture();
+    var today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+    var created = call(HttpMethod.POST, "/api/contracts", Map.of("room_id",f.room(),
+        "tenant_profile_id",f.profile(),"start_date",today.toString(),"end_date",today.plusMonths(2).toString(),
+        "monthly_rent",3500000,"deposit_amount",3200000), f.owner());
+    assertThat(created.getStatusCode().value()).isEqualTo(201);
+    String id = json.readTree(created.getBody()).path("id").asText();
+    String path = "/api/contracts/" + id + "/deposit";
+    assertThat(success(HttpMethod.GET,path+"/payment-instructions",null,f.tenant(),200).path("status").asText()).isEqualTo("NOT_PAYABLE");
+    success(HttpMethod.POST,"/api/contracts/"+id+"/lifecycle",Map.of("action","REQUEST_CONFIRMATION"),f.owner(),200);
+    success(HttpMethod.PUT,"/api/landlords/bank-account",Map.of("bank_bin","970422","bank_name","Synthetic Bank",
+        "account_number","0123456789","account_holder_name","SYNTHETIC OWNER"),f.owner(),200);
+    var response = call(HttpMethod.GET,path+"/payment-instructions",null,f.tenant());
+    assertThat(response.getHeaders().getCacheControl()).contains("no-store");
+    var instructions = json.readTree(response.getBody());
+    assertThat(instructions.path("amount").asLong()).isEqualTo(3200000);
+    assertThat(instructions.path("status").asText()).isEqualTo("AWAITING_PAYMENT");
+    assertThat(instructions.path("bank_account").path("account_number").asText()).isEqualTo("0123456789");
+    String reference = "SD"+id.replace("-", "").toUpperCase(java.util.Locale.ROOT);
+    assertThat(instructions.path("reference").asText()).isEqualTo(reference);
+    byte[] image = Base64.getDecoder().decode(instructions.path("qr_image_data_url").asText().split(",",2)[1]);
+    var bitmap = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(image));
+    String payload = new com.google.zxing.MultiFormatReader().decode(new com.google.zxing.BinaryBitmap(
+        new com.google.zxing.common.HybridBinarizer(new com.google.zxing.client.j2se.BufferedImageLuminanceSource(bitmap)))).getText();
+    assertThat(payload).contains("970422","0123456789","54073200000",reference,"QRIBFTTA");
+    success(HttpMethod.GET,path+"/payment-instructions",null,null,401);
+    for (var account : List.of(DevelopmentAccount.LANDLORD_ONE, DevelopmentAccount.TENANT_ONE)) {
+      var other = login(account);
+      success(HttpMethod.GET,path+"/payment-instructions",null,other,404);
+      success(HttpMethod.POST,path+"/payment-report",Map.of("submission_key",UUID.randomUUID(),"revision",0),other,account == DevelopmentAccount.LANDLORD_ONE ? 403 : 404);
+    }
+    var report = Map.of("submission_key",UUID.randomUUID(),"note","Synthetic bank reference","revision",0);
+    success(HttpMethod.POST,path+"/payment-report",report,null,401);
+    success(HttpMethod.POST,path+"/payment-report",report,f.owner(),403);
+    var attempts = parallel(() -> call(HttpMethod.POST,path+"/payment-report",report,f.tenant()));
+    for (var attempt : attempts) assertThat(attempt.getStatusCode().value()).isEqualTo(200);
+    var thread = success(HttpMethod.GET,"/api/cases/contract/"+id,null,f.owner(),200);
+    assertThat(thread.path("messages").size()).isEqualTo(1);
+    assertThat(thread.path("messages").get(0).path("body").asText()).contains("3200000",reference,"chưa xác nhận");
+    success(HttpMethod.GET,path,null,f.tenant(),404);
+    success(HttpMethod.POST,path,Map.of("amount",3200000),f.tenant(),403);
+    assertThat(success(HttpMethod.GET,"/api/notifications?page_size=100",null,f.owner(),200).path("items").toString()).contains(id);
+    var stale = Map.of("submission_key",UUID.randomUUID(),"note","Retry with stale revision","revision",0);
+    success(HttpMethod.POST,path+"/payment-report",stale,f.tenant(),409);
+    success(HttpMethod.POST,path,Map.of("amount",3200000),f.owner(),201);
+    var received = success(HttpMethod.GET,path+"/payment-instructions",null,f.tenant(),200);
+    assertThat(received.path("status").asText()).isEqualTo("RECORDED");
+    assertThat(received.path("qr_image_data_url").isNull()).isTrue();
+    assertThat(received.path("receipt").path("amount").asLong()).isEqualTo(3200000);
+    success(HttpMethod.POST,path+"/payment-report",stale,f.tenant(),422);
+    var unchanged = success(HttpMethod.GET,"/api/contracts/"+id,null,f.tenant(),200);
+    assertThat(unchanged.path("status").asText()).isEqualTo("PENDING_CONFIRMATION");
+    assertThat(unchanged.path("tenant_handover_at").isNull()).isTrue();
+  }
+
+  @Test
   void endingContractRequiresDebtAndDepositSettlement() throws Exception {
     var f = fixture();
     var today = java.time.LocalDate.now();
@@ -882,6 +967,71 @@ class BackendJourneyTests {
     command(f.tenant(),contract,"/checkout/complete",Map.of("revision",1,"money_reference","Fake"),403);
     command(f.owner(),contract,"/checkout/complete",Map.of("revision",1,"money_reference","Synthetic refund"),200);
     assertThat(success(HttpMethod.GET,end,null,f.owner(),200).path("status").asText()).isEqualTo("TERMINATED");
+  }
+
+  @Test
+  void disputedCheckoutWithdrawalIsScopedRetrySafeAndAllowsRenewal() throws Exception {
+    var f = fixture();
+    var today = java.time.LocalDate.now();
+    String id = success(HttpMethod.POST, "/api/contracts", Map.of(
+        "room_id", f.room(), "tenant_profile_id", f.profile(),
+        "start_date", today.minusMonths(1).toString(), "end_date", today.minusDays(1).toString(),
+        "monthly_rent", 1000, "deposit_amount", 500), f.owner(), 201).path("id").asText();
+    success(HttpMethod.POST, "/api/contracts/"+id+"/deposit", Map.of("amount",500), f.owner(),201);
+    var beforeDeposit = success(HttpMethod.GET,"/api/contracts/"+id+"/deposit",null,f.owner(),200);
+    command(f.owner(),id,"/checkout",Map.of("revision",0,"checkout_date",today.minusDays(1).toString(),
+        "refund_amount",400,"deduction_amount",100,"note","Original inspection"),200);
+    command(f.tenant(),id,"/checkout/respond",Map.of("revision",0,"accept",false,"response","Disputed deduction"),200);
+    command(f.owner(),id,"/renewal",Map.of("end_date",today.plusYears(1).toString(),"monthly_rent",1000,"deposit_amount",500),422);
+    String path="/api/contracts/"+id+"/operations/checkout/withdraw";
+    var body=Map.of("revision",0,"submission_key",UUID.randomUUID());
+    success(HttpMethod.POST,path,body,null,401);
+    success(HttpMethod.POST,path,body,f.tenant(),403);
+    success(HttpMethod.POST,path,body,login(DevelopmentAccount.LANDLORD_ONE),404);
+    command(f.owner(),id,"/checkout/withdraw",Map.of("revision",99),409);
+    var responses=parallel(()->call(HttpMethod.POST,path,body,f.owner()));
+    assertThat(responses).allMatch(r->r.getStatusCode().value()==200);
+    var view=success(HttpMethod.GET,"/api/contracts/"+id+"/operations",null,f.tenant(),200);
+    var checkout=view.path("checkout");
+    assertThat(checkout.path("state").asText()).isEqualTo("SUPERSEDED");
+    assertThat(checkout.path("revision").asLong()).isEqualTo(1);
+    assertThat(checkout.path("note").asText()).isEqualTo("Original inspection");
+    assertThat(checkout.path("tenant_response").asText()).isEqualTo("Disputed deduction");
+    assertThat(checkout.path("refund_amount").asLong()).isEqualTo(400);
+    assertThat(view.path("checkout_history").size()).isEqualTo(1);
+    assertThat(success(HttpMethod.GET,"/api/contracts/"+id+"/deposit",null,f.owner(),200)).isEqualTo(beforeDeposit);
+    success(HttpMethod.POST,path,Map.of("revision",1,"submission_key",body.get("submission_key")),f.owner(),409);
+    command(f.tenant(),id,"/checkout/respond",Map.of("revision",0,"accept",true,"response","Late reply"),409);
+    command(f.tenant(),id,"/checkout/respond",Map.of("revision",1,"accept",true,"response","Late reply"),422);
+    var renewal=command(f.owner(),id,"/renewal",Map.of("end_date",today.plusYears(1).toString(),"monthly_rent",1000,"deposit_amount",500),200).path("renewal");
+    var next=success(HttpMethod.GET,"/api/contracts/"+renewal.path("successor_id").asText(),null,f.owner(),200);
+    assertThat(next.path("status").asText()).isEqualTo("DRAFT");
+    assertThat(next.path("start_date").asText()).isEqualTo(today.toString());
+    assertThat(success(HttpMethod.GET,"/api/contracts/"+id+"/deposit",null,f.owner(),200)).isEqualTo(beforeDeposit);
+  }
+
+  @Test
+  void proposedCheckoutCanBeWithdrawnAndReproposedButAgreedCannot() throws Exception {
+    var f=fixture();var today=java.time.LocalDate.now();
+    String id=success(HttpMethod.POST,"/api/contracts",Map.of("room_id",f.room(),"tenant_profile_id",f.profile(),
+        "start_date",today.toString(),"end_date",today.plusMonths(1).toString()),f.owner(),201).path("id").asText();
+    command(f.owner(),id,"/checkout",Map.of("revision",0,"checkout_date",today.toString(),"refund_amount",0,"deduction_amount",0,"note","First proposal"),200);
+    command(f.owner(),id,"/checkout/withdraw",Map.of("revision",0),200);
+    command(f.owner(),id,"/checkout/withdraw",Map.of("revision",1),422);
+    var view=command(f.owner(),id,"/checkout",Map.of("revision",1,"checkout_date",today.toString(),"refund_amount",0,"deduction_amount",0,"note","Replacement"),200);
+    assertThat(view.path("checkout").path("revision").asLong()).isEqualTo(2);
+    assertThat(view.path("checkout_history").size()).isEqualTo(2);
+    assertThat(view.path("checkout_history").get(1).path("note").asText()).isEqualTo("First proposal");
+    command(f.tenant(),id,"/checkout/respond",Map.of("revision",2,"accept",true,"response","Agreed"),200);
+    command(f.owner(),id,"/checkout/withdraw",Map.of("revision",2),422);
+    zeroReading(f.owner(),f.room(),id,today);
+    var bill=success(HttpMethod.POST,"/api/invoices",Map.of("contract_id",id,"billing_period",today.withDayOfMonth(1).toString(),"due_date",today.toString(),
+        "items",List.of(Map.of("category","OTHER","description","Synthetic final bill","amount",1))),f.owner(),201);
+    bill=success(HttpMethod.POST,"/api/invoices/"+bill.path("id").asText()+"/issue",Map.of("revision",0),f.owner(),200);
+    success(HttpMethod.POST,"/api/invoices/"+bill.path("id").asText()+"/receipts",Map.of("submission_key",UUID.randomUUID(),"amount",1,
+        "received_date",today.toString(),"method","CASH","reference","Synthetic settlement", "allocations",List.of(Map.of("item_id",bill.path("items").get(0).path("id").asText(),"amount",1))),f.owner(),200);
+    command(f.owner(),id,"/checkout/complete",Map.of("revision",2,"money_reference","Synthetic no deposit"),200);
+    command(f.owner(),id,"/checkout/withdraw",Map.of("revision",2),422);
   }
 
   private void markLegacyActive(String id) throws Exception {
@@ -1654,12 +1804,30 @@ class BackendJourneyTests {
     String next=renewal.path("successor_id").asText();
     assertThat(success(HttpMethod.GET,"/api/work-inbox?page_size=100",null,f.tenant(),200).toString()).contains("phương án chuyển cọc");
     assertThat(success(HttpMethod.GET,"/api/contracts/"+next,null,f.owner(),200).path("start_date").asText()).isEqualTo(today.toString());
-    command(f.tenant(),id,"/renewal/confirm",Map.of("revision",0),422);
+    assertThat(renewal.path("successor_status").asText()).isEqualTo("DRAFT");
+    assertThat(renewal.path("can_confirm_transfer").asBoolean()).isFalse();
+    String consentPath="/api/contracts/"+id+"/operations/renewal/confirm";
+    var consent=Map.of("revision",0,"submission_key",UUID.randomUUID());
+    success(HttpMethod.POST,consentPath,consent,null,401);
+    success(HttpMethod.POST,consentPath,consent,login(DevelopmentAccount.TENANT_ONE),404);
+    success(HttpMethod.POST,consentPath,consent,login(DevelopmentAccount.LANDLORD_ONE),404);
+    var error=command(f.tenant(),id,"/renewal/confirm",Map.of("revision",0),422).path("error");
+    assertThat(error.path("code").asText()).isEqualTo("RENEWAL_SIGNATURES_REQUIRED");
+    assertThat(error.path("message").asText()).contains("hai bên ký");
     success(HttpMethod.POST,"/api/contracts/"+next+"/lifecycle",Map.of("action","REQUEST_CONFIRMATION"),f.owner(),200);
     success(HttpMethod.POST,"/api/contracts/"+next+"/sign",Map.of("signature","Synthetic owner"),f.owner(),200);
+    renewal=success(HttpMethod.GET,"/api/contracts/"+next+"/operations",null,f.tenant(),200).path("renewal");
+    assertThat(renewal.path("successor_status").asText()).isEqualTo("PENDING_CONFIRMATION");
+    assertThat(renewal.path("can_confirm_transfer").asBoolean()).isFalse();
+    command(f.tenant(),id,"/renewal/confirm",Map.of("revision",0),422);
     success(HttpMethod.POST,"/api/contracts/"+next+"/sign",Map.of("signature","Synthetic tenant"),f.tenant(),200);
+    renewal=success(HttpMethod.GET,"/api/contracts/"+id+"/operations",null,f.tenant(),200).path("renewal");
+    assertThat(renewal.path("successor_status").asText()).isEqualTo("CONFIRMED");
+    assertThat(renewal.path("can_confirm_transfer").asBoolean()).isTrue();
     command(f.owner(),id,"/renewal/confirm",Map.of("revision",0),403);
-    command(f.tenant(),id,"/renewal/confirm",Map.of("revision",0),200);
+    renewal=command(f.tenant(),id,"/renewal/confirm",Map.of("revision",0),200).path("renewal");
+    assertThat(renewal.path("can_confirm_transfer").asBoolean()).isFalse();
+    assertThat(renewal.path("tenant_confirmed_at").isNull()).isFalse();
     assertThat(success(HttpMethod.GET,"/api/work-inbox?page_size=100",null,f.owner(),200).toString()).contains("đối soát chuyển cọc");
     success(HttpMethod.POST,"/api/contracts/"+next+"/deposit",Map.of("amount",300),f.owner(),422);
     command(f.owner(),id,"/renewal/apply",Map.of("revision",1,"money_reference","Hoàn chênh lệch cọc thực tế"),422);

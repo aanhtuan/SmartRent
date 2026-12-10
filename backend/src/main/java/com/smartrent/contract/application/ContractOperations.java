@@ -87,6 +87,9 @@ public class ContractOperations {
       var next = access.visible((UUID) renewal.get("successor_id"), a);
       long held = ((Number) renewal.get("transfer_amount")).longValue(),
           required = next.depositAmount == null ? 0 : next.depositAmount;
+      renewal.put("successor_status", next.status);
+      renewal.put("can_confirm_transfer",
+          renewal.get("tenant_confirmed_at") == null && readyForTransferConsent(next));
       renewal.put("successor_deposit", required);
       renewal.put("successor_rent", next.monthlyRent);
       renewal.put("transferred_amount", Math.min(held, required));
@@ -108,7 +111,9 @@ public class ContractOperations {
   @Transactional
   public Map<String, Object> renew(Actor a, UUID id, LocalDate end, Long rent, Long deposit) {
     var c = access.lockOwned(id, a);
-    if (!c.status.equals("ACTIVE") || queries.renewal(id) != null || queries.checkout(id) != null)
+    var checkout = queries.checkout(id);
+    if (!c.status.equals("ACTIVE") || queries.renewal(id) != null
+        || checkout != null && !"SUPERSEDED".equals(checkout.get("state")))
       throw ApiFailure.state();
     if (rent == null || deposit == null) throw ApiFailure.invalid();
     var next =
@@ -140,6 +145,11 @@ public class ContractOperations {
     return view(a, id);
   }
 
+  private boolean readyForTransferConsent(Contract next) {
+    return "CONFIRMED".equals(next.status)
+        && next.landlordSignedAt != null && next.tenantSignedAt != null;
+  }
+
   @Transactional
   public Map<String, Object> confirmRenewal(Actor a, UUID id, Long revision) {
     var c = access.visible(id, a);
@@ -150,7 +160,9 @@ public class ContractOperations {
     if (x != null && x.get("tenant_confirmed_at") != null) return view(a, id);
     version(x, revision);
     var next = access.visible((UUID) x.get("successor_id"), a);
-    if (!Set.of("CONFIRMED").contains(next.status)) throw ApiFailure.state();
+    if (!readyForTransferConsent(next))
+      throw new ApiFailure(422, "RENEWAL_SIGNATURES_REQUIRED",
+          "Hợp đồng kế tiếp cần được hai bên ký trước khi đồng ý phương án chuyển cọc.");
     db.execute(
         "UPDATE contract_renewals SET tenant_confirmed_at=CURRENT_TIMESTAMP,revision=revision+1"
             + " WHERE previous_id=:id",
@@ -249,6 +261,21 @@ public class ContractOperations {
         deduction,
         "note",
         note);
+    notice(c, a);
+    return view(a, id);
+  }
+
+  @Transactional
+  public Map<String, Object> withdrawCheckout(Actor a, UUID id, Long revision) {
+    var c = access.lockOwned(id, a);
+    var checkout = queries.checkout(id);
+    version(checkout, revision);
+    if (!c.status.equals("ACTIVE")
+        || !Set.of("PROPOSED", "DISPUTED").contains(checkout.get("state")))
+      throw new ApiFailure(422, "CHECKOUT_WITHDRAWAL_NOT_ALLOWED",
+          "Chỉ rút được biên bản chưa được hai bên đồng ý.");
+    db.execute("UPDATE contract_checkouts SET state='SUPERSEDED',revision=revision+1 WHERE id=:id",
+        "id", checkout.get("id"));
     notice(c, a);
     return view(a, id);
   }

@@ -95,6 +95,13 @@ public class ContractOperationsController {
                 b.revision()));
   }
 
+  @PostMapping("/checkout/withdraw")
+  Object withdraw(@PathVariable UUID id, @RequestBody Revision b) {
+    return commands.execute(
+        Actor.current(), id, "withdrawCheckout", b.submissionKey(), Arrays.asList(b.toString()),
+        () -> s.withdrawCheckout(Actor.current(), id, b.revision()));
+  }
+
   @PostMapping("/checkout/respond")
   Object response(@PathVariable UUID id, @RequestBody Response b) {
     return commands.execute(

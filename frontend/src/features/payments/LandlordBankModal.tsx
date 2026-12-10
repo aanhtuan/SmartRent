@@ -55,6 +55,7 @@ export const LandlordBankModal: React.FC<LandlordBankModalProps> = ({ isOpen, on
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['landlordBankAccount'] });
       queryClient.invalidateQueries({ queryKey: ['payments'] });
+      queryClient.invalidateQueries({ queryKey: ['deposit-payment-instructions'] });
       onClose();
     },
     onError: (err: any) => {
@@ -77,7 +78,7 @@ export const LandlordBankModal: React.FC<LandlordBankModalProps> = ({ isOpen, on
       isOpen={isOpen}
       onClose={onClose}
       title="Cài đặt Tài khoản Ngân hàng nhận tiền"
-      description="Tài khoản này dùng để tạo mã VietQR tự động trên từng hóa đơn gửi cho khách thuê."
+      description="Tài khoản này dùng nhận tiền thuê và tiền cọc. Hãy kiểm tra đúng ngân hàng, số tài khoản và tên người nhận."
     >
       {isLoading ? (
         <div className="py-8 text-center text-sm text-ink-secondary">Đang tải thông tin...</div>
@@ -90,10 +91,8 @@ export const LandlordBankModal: React.FC<LandlordBankModalProps> = ({ isOpen, on
           )}
 
           <div>
-            <label className="block text-xs font-medium text-ink-secondary mb-1">
-              Ngân hàng thụ hưởng
-            </label>
             <Select
+              label="Ngân hàng thụ hưởng"
               value={bankBin}
               onChange={(e) => setBankBin(e.target.value)}
               options={COMMON_BANKS}
@@ -102,10 +101,8 @@ export const LandlordBankModal: React.FC<LandlordBankModalProps> = ({ isOpen, on
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-ink-secondary mb-1">
-              Số tài khoản ngân hàng
-            </label>
             <Input
+              label="Số tài khoản ngân hàng"
               placeholder="Ví dụ: 0123456789"
               value={accountNumber}
               onChange={(e) => setAccountNumber(e.target.value)}
@@ -114,10 +111,8 @@ export const LandlordBankModal: React.FC<LandlordBankModalProps> = ({ isOpen, on
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-ink-secondary mb-1">
-              Tên chủ tài khoản (Không dấu)
-            </label>
             <Input
+              label="Tên chủ tài khoản (Không dấu)"
               placeholder="Ví dụ: NGUYEN VAN A"
               value={accountHolderName}
               onChange={(e) => setAccountHolderName(e.target.value.toUpperCase())}

@@ -151,7 +151,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                   <div className="text-ink-secondary">
                     Vai trò tài khoản:{' '}
                     <strong className="text-primary">
-                      {profile?.role === 'LANDLORD' ? 'Chủ nhà / Quản lý' : 'Khách thuê phòng'}
+                      {profile?.role === 'LANDLORD' ? 'Chủ nhà / Quản lý' : profile?.role === 'TECHNICIAN' ? 'Thợ sửa chữa' : 'Khách thuê phòng'}
                     </strong>
                   </div>
                 </div>

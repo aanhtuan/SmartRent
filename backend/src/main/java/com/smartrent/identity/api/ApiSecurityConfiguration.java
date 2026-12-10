@@ -122,6 +122,12 @@ public class ApiSecurityConfiguration {
                 return;
               }
             }
+            var verified = SecurityContextHolder.getContext().getAuthentication();
+            if (verified != null && verified.getPrincipal() instanceof Actor actor
+                && actor.technician() && !TechnicianHttpAccess.allowed(q.getMethod(), q.getServletPath())) {
+              ApiErrors.write(r, json, 403, "FORBIDDEN");
+              return;
+            }
             chain.doFilter(q, r);
           }
         },

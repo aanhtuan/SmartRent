@@ -54,7 +54,7 @@ class ArchitectureBoundaryTests {
         }
         assertThat(s)
             .as(path)
-            .doesNotContain("@Lazy", "XsltView");
+            .doesNotContain("@Lazy", "XsltView", "EscapedErrors", "FragmentsRendering");
       }
     }
   }

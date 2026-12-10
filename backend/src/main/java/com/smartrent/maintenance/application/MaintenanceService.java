@@ -28,6 +28,7 @@ public class MaintenanceService {
   private final SubmissionDigest digests;
   private final PreviewTokens tokens;
   private final ApplicationEventPublisher events;
+  private final com.smartrent.maintenance.persistence.TechnicianStore technicianStore;
 
   public MaintenanceService(
       MaintenanceRepository r,
@@ -38,7 +39,9 @@ public class MaintenanceService {
       SubmissionDigest d,
       PreviewTokens p,
       ApplicationEventPublisher e,
-      com.smartrent.maintenance.persistence.MaintenanceCommandStore commands) {
+      com.smartrent.maintenance.persistence.MaintenanceCommandStore commands,
+      com.smartrent.maintenance.persistence.TechnicianStore technicianStore) {
+    this.technicianStore = technicianStore;
     this.commands = commands;
     repo = r;
     queries = q;
@@ -52,7 +55,7 @@ public class MaintenanceService {
 
   @Transactional(readOnly = true)
   public void eligible(Actor a, UUID room) {
-    if (a.landlord()) throw new ApiFailure(403, "FORBIDDEN", "Tenant access required.");
+    a.requireTenant();
     if (room == null) throw ApiFailure.invalid();
     if (!rooms.active(room) || !contracts.entitled(room, a.id())) throw ApiFailure.state();
   }
@@ -71,7 +74,7 @@ public class MaintenanceService {
 
   @Transactional
   public Submission submit(Actor a, UUID room, String description, UUID key, String token) {
-    if (a.landlord()) throw new ApiFailure(403, "FORBIDDEN", "Tenant access required.");
+    a.requireTenant();
     Inputs.text(description, 5000);
     if (room == null || key == null) throw ApiFailure.invalid();
     var tenant = tenants.own(a);
@@ -168,6 +171,18 @@ public class MaintenanceService {
 
   @Transactional
   public Maintenance status(Actor a, UUID id, String next, String reason, Long revision) {
+    return transition(a,id,next,reason,revision,false);
+  }
+
+  /** Technician report review is the only handover path while an assignment is active. */
+  @Transactional
+  public Maintenance reviewedResult(Actor actor,UUID id,String reason,Long revision) {
+    actor.requireLandlord();
+    return transition(actor,id,"AWAITING_CONFIRMATION",reason,revision,true);
+  }
+
+  private Maintenance transition(Actor a, UUID id, String next, String reason, Long revision, boolean reviewedResult) {
+    a.requireRentalRole();
     var old = queries.visible(id, a);
     rooms.lockForTenancy(old.roomId);
     var m = repo.find(id, true);
@@ -201,6 +216,8 @@ public class MaintenanceService {
         throw new ApiFailure(403, "FORBIDDEN", "Chỉ chủ trọ tiếp nhận hoặc hủy yêu cầu.");
       throw ApiFailure.state();
     }
+    if(owner && next.equals("AWAITING_CONFIRMATION") && !reviewedResult && technicianStore.current(id)!=null)
+      throw new ApiFailure(422,"REVIEW_REQUIRED","Công việc đang giao thợ. Hãy duyệt báo cáo kết quả để gửi người thuê nghiệm thu.");
     if ((next.equals("COMPLETED")
             || next.equals("AWAITING_CONFIRMATION")
             || (!owner && next.equals("PROCESSING")))
@@ -215,6 +232,13 @@ public class MaintenanceService {
     }
     m.actionNote = reason;
     m.status = next;
+    if (next.equals("COMPLETED") || next.equals("CANCELLED") || (!owner && next.equals("PROCESSING"))) {
+      var assignment=technicianStore.current(id);
+      technicianStore.end(id);
+      if(assignment!=null)events.publishEvent(new BusinessNotice(
+          technicianStore.technician(assignment.technicianId()).userId(),
+          "TECHNICIAN_UNASSIGNED","maintenance_request",id));
+    }
     m.workflowRevision++;
     m.updatedByUserId = a.id();
     m = repo.save(m);

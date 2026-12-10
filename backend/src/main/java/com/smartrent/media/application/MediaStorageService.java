@@ -64,6 +64,8 @@ public class MediaStorageService {
     }
 
     access.target(actor,targetType,targetId,true);
+    if(actor.technician() && !contentType.toLowerCase(java.util.Locale.ROOT).startsWith("image/"))
+      throw ApiFailure.invalid();
     String ext=switch(contentType.toLowerCase(java.util.Locale.ROOT)) {
       case "image/jpeg" -> ".jpg";case "image/png" -> ".png";case "image/webp" -> ".webp";
       case "image/gif" -> ".gif";case "video/mp4" -> ".mp4";default -> ".pdf";
@@ -100,6 +102,7 @@ public class MediaStorageService {
     var mf = repo.find(id);
     if (mf == null) throw ApiFailure.missing();
     access.target(actor,mf.targetType,mf.targetId,false);
+    if(!access.visible(actor,mf))throw ApiFailure.missing();
     return mf;
   }
 
@@ -135,13 +138,27 @@ public class MediaStorageService {
   public List<MediaFile> listByTarget(String targetType, UUID targetId, Actor actor) {
     if (targetType == null || targetId == null) throw ApiFailure.invalid();
     access.target(actor,targetType,targetId,false);
-    return repo.findByTarget(targetType, targetId);
+    return repo.findByTarget(targetType, targetId).stream().filter(file -> access.visible(actor,file)).toList();
+  }
+
+  /** Locks files until the caller commits its report, preventing concurrent evidence deletion. */
+  @Transactional
+  public void repairEvidence(Actor actor, UUID request, java.util.List<UUID> ids) {
+    for (UUID id : ids.stream().sorted().toList()) {
+      var file = repo.lock(id);
+      if(file == null || !"MAINTENANCE".equals(file.targetType) || !request.equals(file.targetId)
+          || !actor.id().equals(file.uploaderUserId) || !file.mimeType.startsWith("image/")) throw ApiFailure.missing();
+      access.target(actor,"MAINTENANCE",request,false);
+    }
   }
 
   @Transactional
   public void delete(UUID id, Actor actor) {
-    var mf = getMetadata(id,actor);
+    if(actor.technician())throw new ApiFailure(403,"FORBIDDEN","Submitted evidence cannot be deleted.");
+    var mf = repo.lock(id);
+    if(mf==null)throw ApiFailure.missing();
     access.target(actor,mf.targetType,mf.targetId,true);
+    access.deletable(id);
     if (!mf.uploaderUserId.equals(actor.id()) && !actor.landlord()) {
       throw new ApiFailure(403, "FORBIDDEN", "Access denied.");
     }

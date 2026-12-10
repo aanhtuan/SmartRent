@@ -19,6 +19,12 @@ class JpaMediaAdapter implements MediaRepository {
   }
 
   @Override
+  public MediaFile lock(UUID id) {
+    var e = em.find(MediaFileRecord.class, id, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+    return e == null ? null : model(e);
+  }
+
+  @Override
   public MediaFile save(MediaFile v) {
     var e = v.id == null ? null : em.find(MediaFileRecord.class, v.id);
     boolean fresh = e == null;

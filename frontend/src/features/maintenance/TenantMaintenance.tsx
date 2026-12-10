@@ -193,9 +193,9 @@ export const TenantMaintenance: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl text-ink">Yêu cầu sửa chữa</h1>
+          <h1 className="text-2xl text-ink">Hồ sơ sửa chữa</h1>
           <p className="text-xs sm:text-sm text-ink-secondary mt-1">
-            Gửi sự cố hoặc phản ánh để chủ trọ tiếp nhận và xử lý.
+            Xem các yêu cầu đã gửi, mở hồ sơ để theo dõi lịch sửa, trao đổi và xác nhận kết quả.
           </p>
         </div>
         <Button
@@ -269,9 +269,18 @@ export const TenantMaintenance: React.FC = () => {
                     )}
                   </div>
 
-                  <span className="text-xs font-semibold text-primary hover:underline shrink-0">
-                    Chi tiết &rarr;
-                  </span>
+                  <div className="flex shrink-0 flex-wrap items-center gap-3">
+                    <Button variant="outline" size="sm" onClick={(event) => { event.stopPropagation(); setSelectedDetail(item); }}>
+                      Xem nhanh
+                    </Button>
+                    <Link
+                      to={`/cases/maintenance_request/${item.id}`}
+                      onClick={(event) => event.stopPropagation()}
+                      className="text-link inline-flex min-h-11 items-center text-sm font-semibold"
+                    >
+                      Mở hồ sơ &rarr;
+                    </Link>
+                  </div>
                 </div>
               </Card>
             );
@@ -394,35 +403,29 @@ export const TenantMaintenance: React.FC = () => {
           isOpen={true}
           onClose={() => setSelectedDetail(null)}
           title="Chi tiết yêu cầu sửa chữa"
-          maxWidth="md"
+          maxWidth="2xl"
+          className="md:max-w-4xl xl:max-w-5xl"
         >
           <div className="space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-border">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
               <Badge variant={maintenanceStatusMap[selectedDetail.status].variant} size="md" dot>
                 {maintenanceStatusMap[selectedDetail.status].label}
               </Badge>
-              <span className="text-xs text-ink-muted">
-                {formatDate(selectedDetail.created_at)}
+              <span className="text-sm text-ink-secondary">
+                Ngày báo: {formatDate(selectedDetail.created_at)}
               </span>
             </div>
 
-            <div className="space-y-1">
-              <span className="text-xs text-ink-muted block uppercase font-semibold">
-                Nội dung báo hỏng
-              </span>
-              <p className="text-sm text-ink bg-surface-subtle p-3 rounded-control border border-border">
+            <div className="grid min-w-0 gap-6 py-2 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <section aria-label="Nội dung và hình ảnh" className="min-w-0 space-y-5">
+              <div className="space-y-2">
+              <h3 className="text-sm font-semibold">Nội dung báo hỏng</h3>
+              <p className="whitespace-pre-wrap break-words text-base leading-relaxed text-ink">
                 {selectedDetail.original_description}
               </p>
-            </div>
+              </div>
 
             <ImageUploader targetType="MAINTENANCE" targetId={selectedDetail.id} files={detailMedia??uploadedFiles} onFileUploaded={()=>queryClient.invalidateQueries({queryKey:['media','MAINTENANCE',selectedDetail.id]})} onFileDeleted={()=>queryClient.invalidateQueries({queryKey:['media','MAINTENANCE',selectedDetail.id]})} maxFiles={4}/>
-            <Link className="text-link inline-flex min-h-11 items-center" to={`/cases/maintenance_request/${selectedDetail.id}`}>Mở hồ sơ để phản hồi kết quả và trao đổi</Link>
-            <MaintenanceTimeline id={selectedDetail.id}/>
-            <MaintenanceWorkLogSection
-              key={selectedDetail.id}
-              maintenanceRequestId={selectedDetail.id}
-              canAdd={false}
-            />
 
             {selectedDetail.cancellation_reason && (
               <div className="space-y-1">
@@ -435,9 +438,16 @@ export const TenantMaintenance: React.FC = () => {
                 </p>
               </div>
             )}
+            </section>
+            <section aria-label="Theo dõi sửa chữa" className="min-w-0 space-y-5 border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+              <MaintenanceWorkLogSection key={selectedDetail.id} maintenanceRequestId={selectedDetail.id} canAdd={false}/>
+              <MaintenanceTimeline id={selectedDetail.id}/>
+            </section>
+            </div>
 
-            <div className="pt-3 border-t border-border flex justify-end">
-              <Button variant="outline" size="sm" onClick={() => setSelectedDetail(null)}>
+            <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <Link className="text-link inline-flex min-h-11 items-center text-sm font-medium" to={`/cases/maintenance_request/${selectedDetail.id}`}>Mở hồ sơ để phản hồi kết quả và trao đổi</Link>
+              <Button variant="outline" onClick={() => setSelectedDetail(null)}>
                 Đóng
               </Button>
             </div>

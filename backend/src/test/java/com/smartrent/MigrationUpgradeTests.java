@@ -57,6 +57,10 @@ class MigrationUpgradeTests {
       insert.setString(3, hash);
       insert.executeUpdate();
     }
+    var beforeAccounts=Flyway.configure().dataSource(DB.getJdbcUrl(),"smartrent_migrator",MIGRATOR)
+        .placeholders(Map.of("applicationRole","smartrent_app")).target("33").load();
+    beforeAccounts.migrate();
+    var checksums=java.util.Arrays.stream(beforeAccounts.info().applied()).map(m->m.getChecksum()).toList();
     var latest =
         Flyway.configure()
             .dataSource(DB.getJdbcUrl(), "smartrent_migrator", MIGRATOR)
@@ -64,14 +68,15 @@ class MigrationUpgradeTests {
             .load();
     latest.migrate();
     latest.validate();
-    assertThat(latest.info().current().getVersion().toString()).isEqualTo("31");
+    assertThat(latest.info().current().getVersion().toString()).isEqualTo("34");
     assertThat(latest.info().applied()[0].getChecksum()).isEqualTo(checksum);
+    assertThat(java.util.Arrays.stream(latest.info().applied()).limit(33).map(m->m.getChecksum()).toList()).containsExactlyElementsOf(checksums);
     assertThat(latest.migrate().migrationsExecuted).isZero();
     try (var c = DriverManager.getConnection(DB.getJdbcUrl(), "smartrent_app", APP);
         var s =
             c.prepareStatement(
                 "SELECT"
-                    + " email,password_hash,role,is_active,created_at,updated_at,provisioned_by_user_id"
+                    + " email,password_hash,role,is_active,created_at,updated_at,provisioned_by_user_id,session_revision"
                     + " FROM users WHERE id=?")) {
       s.setObject(1, id);
       try (var rows = s.executeQuery()) {
@@ -85,6 +90,7 @@ class MigrationUpgradeTests {
         assertThat(rows.getTimestamp(6).toInstant())
             .isEqualTo(java.time.Instant.parse("2020-01-01T00:00:00Z"));
         assertThat(rows.getObject(7)).isNull();
+        assertThat(rows.getLong(8)).isZero();
       }
       try (var statement = c.createStatement()) {
         assertThatThrownBy(() -> statement.execute("CREATE TABLE forbidden(id int)"))
@@ -100,6 +106,17 @@ class MigrationUpgradeTests {
                     + " has_table_privilege(current_user,'maintenance_work_logs','INSERT'),"
                     + " has_table_privilege(current_user,'maintenance_work_logs','UPDATE'),"
                     + " has_table_privilege(current_user,'maintenance_work_logs','DELETE')")) {
+          assertThat(privileges.next()).isTrue();
+          assertThat(privileges.getBoolean(1)).isTrue();
+          assertThat(privileges.getBoolean(2)).isTrue();
+          assertThat(privileges.getBoolean(3)).isFalse();
+          assertThat(privileges.getBoolean(4)).isFalse();
+        }
+        try (var privileges = statement.executeQuery("SELECT"
+            + " has_table_privilege(current_user,'tenant_account_events','SELECT'),"
+            + " has_table_privilege(current_user,'tenant_account_events','INSERT'),"
+            + " has_table_privilege(current_user,'tenant_account_events','UPDATE'),"
+            + " has_table_privilege(current_user,'tenant_account_events','DELETE')")) {
           assertThat(privileges.next()).isTrue();
           assertThat(privileges.getBoolean(1)).isTrue();
           assertThat(privileges.getBoolean(2)).isTrue();

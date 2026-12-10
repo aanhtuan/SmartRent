@@ -1,3 +1,4 @@
+import { roleHome } from '../../utils/roleHome';
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -17,7 +18,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allowedRole, children }) =
 
   if (user.role !== allowedRole) {
     // Redirect to the user's role dashboard
-    const fallbackPath = user.role === 'LANDLORD' ? '/landlord/dashboard' : '/tenant/dashboard';
+    const fallbackPath = roleHome[user.role];
     return <Navigate to={fallbackPath} replace />;
   }
 

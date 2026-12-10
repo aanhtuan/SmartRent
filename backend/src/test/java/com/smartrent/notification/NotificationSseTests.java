@@ -61,4 +61,36 @@ class NotificationSseTests {
     verify(writer).write(notice);
     verify(mockStream).broadcast(eq(recipientId), any());
   }
+  @Test void boundsConnectionsAndReleasesSlotsOnDisconnectAndShutdown() {
+    UUID user=UUID.randomUUID(),other=UUID.randomUUID();
+    for(int i=0;i<8;i++)streamService.createEmitter(user);
+    org.assertj.core.api.Assertions.assertThatThrownBy(()->streamService.createEmitter(user))
+        .isInstanceOf(com.smartrent.shared.api.ApiFailure.class);
+    streamService.createEmitter(other);
+    streamService.onDisabled(new com.smartrent.identity.application.AccountDisabled(user));
+    assertThat(streamService.getActiveEmitterCount(user)).isZero();
+    assertThat(streamService.getActiveEmitterCount(other)).isEqualTo(1);
+    streamService.createEmitter(user);
+    var callback=mock(Runnable.class);
+    streamService.stop(callback);
+    verify(callback).run();
+    assertThat(streamService.isRunning()).isFalse();
+    org.assertj.core.api.Assertions.assertThatThrownBy(()->streamService.createEmitter(user))
+        .isInstanceOf(com.smartrent.shared.api.ApiFailure.class);
+    assertThat(streamService.getActiveEmitterCount(user)).isZero();
+    assertThat(streamService.getActiveEmitterCount(other)).isZero();
+  }
+
+  @Test void failedNetworkWriteRemovesDeadConnectionWithoutBlockingOtherUsers() throws Exception {
+    UUID user=UUID.randomUUID(),other=UUID.randomUUID();
+    var broken=mock(SseEmitter.class);
+    doThrow(new java.io.IOException("client disconnected")).when(broken).send(any(SseEmitter.SseEventBuilder.class));
+    @SuppressWarnings("unchecked") var emitters=(java.util.Map<UUID,java.util.List<SseEmitter>>)
+        org.springframework.test.util.ReflectionTestUtils.getField(streamService,"userEmitters");
+    emitters.put(user,new java.util.concurrent.CopyOnWriteArrayList<>(java.util.List.of(broken)));
+    streamService.createEmitter(other);
+    streamService.broadcast(user,"update");
+    assertThat(streamService.getActiveEmitterCount(user)).isZero();
+    assertThat(streamService.getActiveEmitterCount(other)).isEqualTo(1);
+  }
 }

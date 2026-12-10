@@ -14,19 +14,26 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Service
 @Profile("!foundation-test")
-public class NotificationStreamService {
+public class NotificationStreamService implements org.springframework.context.SmartLifecycle {
+  private volatile boolean running = true;
   private static final Logger log = LoggerFactory.getLogger(NotificationStreamService.class);
   private static final Long EMITTER_TIMEOUT = 300_000L; // 5 minutes
 
   private final Map<UUID, List<SseEmitter>> userEmitters = new ConcurrentHashMap<>();
 
-  public SseEmitter createEmitter(UUID userId) {
+  public synchronized SseEmitter createEmitter(UUID userId) {
+    if (!running) throw new com.smartrent.shared.api.ApiFailure(503, "UNAVAILABLE", "Notification stream is stopping.");
     var emitter = new SseEmitter(EMITTER_TIMEOUT);
 
-    userEmitters.computeIfAbsent(userId, k -> new CopyOnWriteArrayList<>()).add(emitter);
+    userEmitters.compute(userId, (id, list) -> {
+      var active = list == null ? new CopyOnWriteArrayList<SseEmitter>() : list;
+      if (active.size() >= 8) throw new com.smartrent.shared.api.ApiFailure(429, "RATE_LIMITED", "Too many notification connections.");
+      active.add(emitter);
+      return active;
+    });
 
     emitter.onCompletion(() -> removeEmitter(userId, emitter));
-    emitter.onTimeout(() -> removeEmitter(userId, emitter));
+    emitter.onTimeout(() -> { removeEmitter(userId, emitter); emitter.complete(); });
     emitter.onError(e -> removeEmitter(userId, emitter));
 
     try {
@@ -34,9 +41,10 @@ public class NotificationStreamService {
           SseEmitter.event()
               .name("connected")
               .data(Map.of("status", "connected", "userId", userId.toString())));
-    } catch (IOException e) {
+    } catch (IOException | IllegalStateException e) {
       log.debug("Failed to send initial SSE heartbeat to user {}", userId);
       removeEmitter(userId, emitter);
+      emitter.complete();
     }
 
     return emitter;
@@ -56,14 +64,35 @@ public class NotificationStreamService {
   }
 
   private void removeEmitter(UUID userId, SseEmitter emitter) {
-    var list = userEmitters.get(userId);
-    if (list != null) {
+    userEmitters.computeIfPresent(userId, (id, list) -> {
       list.remove(emitter);
-      if (list.isEmpty()) {
-        userEmitters.remove(userId);
-      }
-    }
+      return list.isEmpty() ? null : list;
+    });
   }
+
+  @org.springframework.transaction.event.TransactionalEventListener(phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT)
+  public void onDisabled(com.smartrent.identity.application.AccountDisabled event) {
+    disconnect(event.userId());
+  }
+
+  public void disconnect(UUID userId) {
+    var emitters = userEmitters.remove(userId);
+    if (emitters != null) for (var emitter : emitters) emitter.complete();
+  }
+
+  @jakarta.annotation.PreDestroy
+  public synchronized void shutdown() {
+    running = false;
+    for (var user : List.copyOf(userEmitters.keySet())) disconnect(user);
+  }
+
+  // Stop before Boot's graceful web-server phase (MAX_VALUE - 1024), while
+  // the servlet async infrastructure can still complete long-lived responses.
+  @Override public int getPhase() { return Integer.MAX_VALUE; }
+  @Override public boolean isRunning() { return running; }
+  @Override public void start() { running = true; }
+  @Override public void stop() { shutdown(); }
+  @Override public void stop(Runnable callback) { try { shutdown(); } finally { callback.run(); } }
 
   public int getActiveEmitterCount(UUID userId) {
     var list = userEmitters.get(userId);

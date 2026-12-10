@@ -9,11 +9,13 @@ const PAGE_SIZE = 20;
 interface MaintenanceWorkLogSectionProps {
   maintenanceRequestId: string;
   canAdd: boolean;
+  showHeading?: boolean;
 }
 
 export const MaintenanceWorkLogSection: React.FC<MaintenanceWorkLogSectionProps> = ({
   maintenanceRequestId,
   canAdd,
+  showHeading = true,
 }) => {
   const [page, setPage] = useState(1);
   const [performedBy, setPerformedBy] = useState('');
@@ -60,15 +62,15 @@ export const MaintenanceWorkLogSection: React.FC<MaintenanceWorkLogSectionProps>
   const workLogs = workLogsQuery.data?.items ?? [];
 
   return (
-    <section className="space-y-4" aria-labelledby="maintenance-work-log-title">
-      <div>
+    <section className="space-y-4" aria-label={showHeading ? undefined : 'Nhật ký sửa chữa'} aria-labelledby={showHeading ? 'maintenance-work-log-title' : undefined}>
+      {showHeading && <div>
         <h3 id="maintenance-work-log-title" className="text-sm font-bold text-ink">
           Nhật ký sửa chữa
         </h3>
         <p className="text-xs text-ink-secondary mt-1">
           Lưu người trực tiếp sửa chữa, nội dung công việc và thời điểm ghi nhận.
         </p>
-      </div>
+      </div>}
 
       {canAdd && (
         <form onSubmit={handleSubmit} className="space-y-3 rounded-control border border-border p-3">
@@ -119,7 +121,7 @@ export const MaintenanceWorkLogSection: React.FC<MaintenanceWorkLogSectionProps>
       ) : (
         <div className="space-y-3">
           {workLogs.map((workLog) => (
-            <article key={workLog.id} className="border-l-2 border-primary/30 pl-3">
+            <article key={workLog.id} className="border-b border-border pb-3 last:border-0 last:pb-0">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <h4 className="text-sm font-semibold text-ink">{workLog.performed_by}</h4>
                 <time
@@ -137,7 +139,7 @@ export const MaintenanceWorkLogSection: React.FC<MaintenanceWorkLogSectionProps>
         </div>
       )}
 
-      {!workLogsQuery.error && (page > 1 || workLogs.length > 0) && (
+      {!workLogsQuery.error && (page > 1 || workLogs.length === PAGE_SIZE) && (
         <div className="flex items-center justify-between border-t border-border pt-3">
           <Button
             type="button"

@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { propertyApi, roomApi, tenantApi, contractApi } from '../api';
 import { PageResponse } from '../types';
 import { useAuth } from '../context/AuthContext';
-export async function collectPages<T>(fetch: (page: number) => Promise<PageResponse<T>>): Promise<T[]> {
+export async function collectPages<T>(fetch: (page: number) => Promise<PageResponse<T>>, pageSize = 100): Promise<T[]> {
   const items:T[]=[];
-  for(let page=1;page<=100;page++) { const batch=await fetch(page);items.push(...batch.items);if(batch.items.length<100) return items; }
+  for(let page=1;page<=100;page++) { const batch=await fetch(page);items.push(...batch.items);if(batch.items.length<pageSize) return items; }
   throw new Error('Danh sách quá lớn để tải một lần. Vui lòng giới hạn khu trọ.');
 }
 export function useLandlordWorkspace(enabled=true) {

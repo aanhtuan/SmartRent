@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { getAccessToken } from '../api/client';
+import { getAccessToken, invalidateSession } from '../api/client';
 
 export interface StreamNotification {
   type: string;
@@ -9,7 +9,7 @@ export interface StreamNotification {
   message: string;
 }
 
-export function useNotificationsStream(onNotificationReceived?: (notification: StreamNotification) => void) {
+export function useNotificationsStream(onNotificationReceived?: (notification: StreamNotification) => void, userId?: string) {
   const queryClient = useQueryClient();
   const callback = useRef(onNotificationReceived);
   callback.current = onNotificationReceived;
@@ -28,7 +28,7 @@ export function useNotificationsStream(onNotificationReceived?: (notification: S
         const payload = JSON.parse(lines.filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n'));
         if (!payload || typeof payload.type !== 'string' || typeof payload.message !== 'string') return;
         queryClient.invalidateQueries({ queryKey: ['notifications'] });
-        const keys=['work-inbox','case','case-source','contract-operations',...(payload.sourceType==='invoice'?['invoice','invoices','invoice-report','utility-insights']:payload.sourceType==='contract'?['contracts','tenant-contracts']:payload.sourceType==='maintenance_request'?['maintenance','maintenance-history']:[])];
+        const keys=['technician-jobs','repair-assignment','work-reports','repair-payments','work-inbox','case','case-source','contract-operations',...(payload.sourceType==='invoice'?['invoice','invoices','invoice-report','utility-insights']:payload.sourceType==='contract'?['contracts','tenant-contracts']:payload.sourceType==='maintenance_request'?['maintenance','maintenance-history']:[])];
         for(const key of keys)void queryClient.invalidateQueries({queryKey:[key]});
         callback.current?.(payload as StreamNotification);
       } catch { /* Ignore malformed events without changing application state. */ }
@@ -40,7 +40,8 @@ export function useNotificationsStream(onNotificationReceived?: (notification: S
           headers: { Accept: 'text/event-stream', Authorization: `Bearer ${token}` },
           credentials: 'omit', cache: 'no-store', signal: abort.signal,
         });
-        if (response.status === 401 || response.status === 403) return;
+        if (response.status === 401) { if (getAccessToken() === token) invalidateSession(); return; }
+        if (response.status === 403) return;
         if (!response.ok || !response.body) throw new Error('Stream unavailable');
         retry = 1000;
         const reader = response.body.getReader();
@@ -65,5 +66,5 @@ export function useNotificationsStream(onNotificationReceived?: (notification: S
     };
     void connect();
     return () => { abort.abort(); if (timer) clearTimeout(timer); };
-  }, [queryClient]);
+  }, [queryClient, userId]);
 }

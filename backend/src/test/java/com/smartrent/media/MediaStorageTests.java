@@ -28,6 +28,7 @@ class MediaStorageTests {
     repo = mock(MediaRepository.class);
     tempDir = Files.createTempDirectory("smartrent-media-test");
     access = mock(MediaAccess.class);
+    when(access.visible(any(), any())).thenReturn(true);
     service = new MediaStorageService(repo, access, tempDir.toString());
   }
 
@@ -73,6 +74,7 @@ class MediaStorageTests {
     file.targetId = UUID.randomUUID();
     file.filePath = path;
     when(repo.find(file.id)).thenReturn(file);
+    when(repo.lock(file.id)).thenReturn(file);
     return file;
   }
 

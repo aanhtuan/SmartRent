@@ -1,4 +1,4 @@
-export type AccountRole = 'LANDLORD' | 'TENANT';
+export type AccountRole = 'LANDLORD' | 'TENANT' | 'TECHNICIAN';
 
 export interface User {
   id: string;

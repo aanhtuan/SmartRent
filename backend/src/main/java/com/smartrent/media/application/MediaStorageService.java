@@ -28,6 +28,8 @@ public class MediaStorageService {
           "application/pdf");
 
   private static final long MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
+  private static final java.util.regex.Pattern STORAGE_KEY = java.util.regex.Pattern.compile(
+      "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.(jpg|png|webp|gif|mp4|pdf)");
 
   public MediaStorageService(
       MediaRepository repo,
@@ -82,7 +84,7 @@ public class MediaStorageService {
     mf.targetType = targetType;
     mf.targetId = targetId;
     mf.fileName = originalFilename != null ? originalFilename : storedName;
-    mf.filePath = targetFile.toString();
+    mf.filePath = storedName;
     mf.mimeType = contentType;
     mf.fileSize = bytes.length;
 
@@ -104,11 +106,27 @@ public class MediaStorageService {
   @Transactional(readOnly = true)
   public byte[] getFileContent(UUID id, Actor actor) {
     var mf = getMetadata(id,actor);
-    try {
-      var path=Paths.get(mf.filePath).toAbsolutePath().normalize();
-      if(!path.startsWith(storageDir))throw ApiFailure.missing();
-      return Files.readAllBytes(path);
+    try (var input = Files.newInputStream(storagePath(mf.filePath), LinkOption.NOFOLLOW_LINKS)) {
+      return input.readAllBytes();
     } catch (IOException e) {
+      throw ApiFailure.missing();
+    }
+  }
+
+  /** Resolve legacy host paths by their generated blob key, only inside this upload root. */
+  private Path storagePath(String storedPath) {
+    try {
+      Path original = Paths.get(storedPath);
+      if (original.getFileName() == null || !original.equals(original.normalize())
+          || !original.isAbsolute() && original.getNameCount() != 1) {
+        throw ApiFailure.missing();
+      }
+      String key = original.getFileName().toString();
+      if (!STORAGE_KEY.matcher(key).matches()) throw ApiFailure.missing();
+      Path path = storageDir.resolve(key);
+      if (Files.isSymbolicLink(path)) throw ApiFailure.missing();
+      return path;
+    } catch (InvalidPathException | NullPointerException failure) {
       throw ApiFailure.missing();
     }
   }
@@ -127,8 +145,9 @@ public class MediaStorageService {
     if (!mf.uploaderUserId.equals(actor.id()) && !actor.landlord()) {
       throw new ApiFailure(403, "FORBIDDEN", "Access denied.");
     }
+    Path path = storagePath(mf.filePath);
     try {
-      Files.deleteIfExists(Paths.get(mf.filePath));
+      Files.deleteIfExists(path);
     } catch (IOException ignored) {}
     repo.delete(id);
   }

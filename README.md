@@ -8,6 +8,8 @@ SmartRent is a Vietnamese-language web app for managing rental properties, from 
 
 **[▶ Watch the 32-second repair demo](docs/cs2028/demo-assets/smartrent-repair-demo.mp4)** · [Demo walkthrough and screenshots](docs/cs2028/repair-demo.md)
 
+<a href="docs/cs2028/demo-assets/smartrent-repair-demo.mp4"><img src="docs/cs2028/demo-assets/smartrent-repair-preview.webp" width="700" alt="Animated repair demo: tenant reports an issue, landlord assigns and approves the work, and technician checks the recorded payment"></a>
+
 Follow a repair across the tenant, landlord, and technician workspaces, from the initial report to the recorded payment. The clip uses sample data; no money is transferred.
 
 <a href="docs/assets/screenshots/02-landlord-overview.webp"><img src="docs/assets/screenshots/02-landlord-overview.webp" width="700" alt="SmartRent landlord dashboard showing tasks, room status, collections, and outstanding balances"></a>
@@ -57,20 +59,16 @@ For regular local development, follow the [backend setup guide](backend/README.m
 
 ## Screenshot gallery
 
-Expand a section and select any image to view it at full size. All 37 screenshots use sample data; QR codes are illustrative. The AI suggestions and service-unavailable screen come from test fixtures. The two images marked **archive** came from a separate local build and do not represent features on the assessed GitHub revision.
+Select any image to view it at full size. All 37 screenshots use sample data; QR codes are illustrative. The AI suggestions and service-unavailable screen come from test fixtures. The two images marked **archive** came from a separate local build and do not represent features on the assessed GitHub revision.
 
-<details>
-<summary>Sign-in and Account</summary>
+### Sign-in and Account
 
 | Screen | Preview |
 | --- | :---: |
 | **Internal Sign-in** — One sign-in screen for landlords, tenants, and maintenance technicians. | <a href="docs/assets/screenshots/01-sign-in.webp"><img src="docs/assets/screenshots/01-sign-in.webp" width="440" alt="Internal Sign-in"></a> |
 | **Account Profile** — View your profile and open the password change form. | <a href="docs/assets/screenshots/35-account-profile.webp"><img src="docs/assets/screenshots/35-account-profile.webp" width="440" alt="Account Profile"></a> |
 
-</details>
-
-<details>
-<summary>Landlord Workspace</summary>
+### Landlord Workspace
 
 | Screen | Preview |
 | --- | :---: |
@@ -94,10 +92,7 @@ Expand a section and select any image to view it at full size. All 37 screenshot
 | **Landlord Notifications** — Open leases or maintenance requests directly from a notification. | <a href="docs/assets/screenshots/14-landlord-notifications.webp"><img src="docs/assets/screenshots/14-landlord-notifications.webp" width="440" alt="Landlord Notifications"></a> |
 | **AI Work Summary** — See which records need attention and open the source records. *Simulated AI output.* | <a href="docs/assets/screenshots/16-landlord-work-inbox-ai.webp"><img src="docs/assets/screenshots/16-landlord-work-inbox-ai.webp" width="440" alt="AI Work Summary"></a> |
 
-</details>
-
-<details>
-<summary>Tenant Workspace</summary>
+### Tenant Workspace
 
 | Screen | Preview |
 | --- | :---: |
@@ -114,10 +109,7 @@ Expand a section and select any image to view it at full size. All 37 screenshot
 | **Repair Confirmation** — Review the outcome and work log, leave feedback, and confirm the repair or request more work. | <a href="docs/assets/screenshots/27-tenant-repair-acceptance.webp"><img src="docs/assets/screenshots/27-tenant-repair-acceptance.webp" width="440" alt="Repair Confirmation"></a> |
 | **Tenant Notifications** — Receive invoice notices and alerts when utility usage rises sharply. | <a href="docs/assets/screenshots/25-tenant-notifications.webp"><img src="docs/assets/screenshots/25-tenant-notifications.webp" width="440" alt="Tenant Notifications"></a> |
 
-</details>
-
-<details>
-<summary>Technician Workspace</summary>
+### Technician Workspace
 
 | Screen | Preview |
 | --- | :---: |
@@ -125,8 +117,6 @@ Expand a section and select any image to view it at full size. All 37 screenshot
 | **Repair Report** — Describe the work, attach photos, enter the cost, and provide a sample QR code. | <a href="docs/assets/screenshots/29-technician-report-desktop.webp"><img src="docs/assets/screenshots/29-technician-report-desktop.webp" width="440" alt="Repair Report"></a> |
 | **Costs and Payments** — Track reported costs, payment status, and the transfer reference recorded by the landlord. | <a href="docs/assets/screenshots/30-technician-payment-history-desktop.webp"><img src="docs/assets/screenshots/30-technician-payment-history-desktop.webp" width="440" alt="Costs and Payments"></a> |
 | **Technician Notifications** — Follow new assignments, feedback on reports, and payment updates. | <a href="docs/assets/screenshots/32-technician-notifications-desktop.webp"><img src="docs/assets/screenshots/32-technician-notifications-desktop.webp" width="440" alt="Technician Notifications"></a> |
-
-</details>
 
 ## Architecture
 

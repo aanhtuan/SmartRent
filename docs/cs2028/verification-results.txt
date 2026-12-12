@@ -1,0 +1,48 @@
+CS2028 A3 — Selected console evidence (12/12/2026, UTC+7)
+Application revision: ed24e6960757735b5ef7ee796ef6fd2128a8b67b
+Disposable PostgreSQL / Chromium; no real transfer or provider call.
+Only checkpoint and summary lines are retained here; this is not a full log.
+
+Published repair spec · Playwright
+  1 passed (18.5s)
+PASS selected: isolated browser acceptance, PostgreSQL restore and media recovery; disposable runtime stopped.
+
+Published repair spec · Testcontainers restore
+SYNTHETIC_RECOVERY_PASS tables=47 rows=78 media_files=1 elapsed_ms=1422
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 38.69 s -- in com.smartrent.InternalRuntimeHarness
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+
+A3 full capture · Playwright
+CS2028_CHECKPOINT 01a-tenant-report-form
+CS2028_CHECKPOINT 01b-tenant-request-created
+CS2028_CHECKPOINT 02-landlord-assigned
+CS2028_CHECKPOINT 03a-technician-cost-and-qr
+CS2028_CHECKPOINT 03b-technician-report-sent
+CS2028_CHECKPOINT 04-landlord-approved
+CS2028_CHECKPOINT 05-tenant-accepted
+CS2028_CHECKPOINT 06-landlord-transfer-recorded
+CS2028_CHECKPOINT 07-technician-history-after-reload
+  1 passed (39.1s)
+PASS selected: isolated browser acceptance, PostgreSQL restore and media recovery; disposable runtime stopped.
+
+A3 full capture · Testcontainers restore
+SYNTHETIC_RECOVERY_PASS tables=47 rows=78 media_files=1 elapsed_ms=1772
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 53.64 s -- in com.smartrent.InternalRuntimeHarness
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+
+A3 backend fixtures · Maven Surefire
+[INFO] Tests run: 30, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+SHA-256 of bundled demo artifacts
+39f4fba0184d1e713aed7eee17076c3890169cd9f7aa53727f6d4cc9cf08c550  demo-assets/01a-tenant-report-form.png
+3363106460908ea3cb5613780310f301174663fdbc38eb9489280c617886f775  demo-assets/01b-tenant-request-created.png
+8697f3db61665e000ae86e52d66b79b0ef4cd1c3056e7bc09bc53b67241b9e71  demo-assets/02-landlord-assigned.png
+32411001348031fdeb34bb9742b80bd4404a7ea45a938a400f7be618ff1326f7  demo-assets/03a-technician-cost-and-qr.png
+2e2a60458902d3885c5f55b3475f0fa0516096c06709e127bff430d27594b988  demo-assets/03b-technician-report-sent.png
+06eeeda6acad232e19e20caa4abfe109047898ce0348ce729fd6abfb8b7bb5aa  demo-assets/04-landlord-approved.png
+c31da4851b2bbbb39002680eaac81766d699b6da82b854fcc7fd39b71a98ee0f  demo-assets/05-tenant-accepted.png
+e2c0264b98c2ab11e04cfbf0945c3537d6b53c2c58cd88f95e3ac687052b9a5e  demo-assets/06-landlord-transfer-recorded.png
+be475a2748a036d5205a43342be47bd00da37c35c4aeb3679d98d6db88ce0a5f  demo-assets/06a-landlord-ready-to-pay.png
+dd05fc10e358cc0192889c352b274d0ea6e76115467152d8f2d2b44ffc3e3ef7  demo-assets/07-technician-history-after-reload.png
+e3dc2f18846245ec7f6d68aa91629e2df97c35131dbaf6f9266219751c55cccc  demo-assets/smartrent-repair-demo.mp4

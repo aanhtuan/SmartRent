@@ -97,10 +97,10 @@ Click any preview to open the full-size image.
 
 | Screen | Preview |
 | --- | :---: |
-| **My Jobs** — View assigned jobs, including the property and room that need service. | <a href="docs/assets/screenshots/28-technician-jobs.webp"><img src="docs/assets/screenshots/28-technician-jobs.webp" width="440" alt="My Jobs"></a> |
-| **Repair Report** — Describe the work, attach photos, enter the cost, and provide a sample QR code. | <a href="docs/assets/screenshots/29-technician-report.webp"><img src="docs/assets/screenshots/29-technician-report.webp" width="440" alt="Repair Report"></a> |
-| **Costs and Payments** — Track reported costs, payment status, and the transfer reference recorded by the landlord. | <a href="docs/assets/screenshots/30-technician-payment-history.webp"><img src="docs/assets/screenshots/30-technician-payment-history.webp" width="440" alt="Costs and Payments"></a> |
-| **Technician Notifications** — Follow new assignments, feedback on reports, and payment updates. | <a href="docs/assets/screenshots/32-technician-notifications.webp"><img src="docs/assets/screenshots/32-technician-notifications.webp" width="440" alt="Technician Notifications"></a> |
+| **My Jobs** — View assigned jobs, including the property and room that need service. | <a href="docs/assets/screenshots/28-technician-jobs-desktop.webp"><img src="docs/assets/screenshots/28-technician-jobs-desktop.webp" width="440" alt="My Jobs"></a> |
+| **Repair Report** — Describe the work, attach photos, enter the cost, and provide a sample QR code. | <a href="docs/assets/screenshots/29-technician-report-desktop.webp"><img src="docs/assets/screenshots/29-technician-report-desktop.webp" width="440" alt="Repair Report"></a> |
+| **Costs and Payments** — Track reported costs, payment status, and the transfer reference recorded by the landlord. | <a href="docs/assets/screenshots/30-technician-payment-history-desktop.webp"><img src="docs/assets/screenshots/30-technician-payment-history-desktop.webp" width="440" alt="Costs and Payments"></a> |
+| **Technician Notifications** — Follow new assignments, feedback on reports, and payment updates. | <a href="docs/assets/screenshots/32-technician-notifications-desktop.webp"><img src="docs/assets/screenshots/32-technician-notifications-desktop.webp" width="440" alt="Technician Notifications"></a> |
 
 ## Implementation status
 

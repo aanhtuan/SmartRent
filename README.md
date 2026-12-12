@@ -1,46 +1,54 @@
 # SmartRent
 
-**Internal rental management for landlords, tenants, and maintenance technicians.**
+**Rental property management for landlords, tenants, and maintenance technicians.**
 
-SmartRent brings room records, leases, utility bills, payments, and repairs into one Vietnamese-language web app. Landlords manage rental operations, tenants follow their own rental records, and technicians report work on assigned jobs.
+SmartRent is a Vietnamese-language web app for managing rental properties, from signing a lease and issuing the first bill to handling repairs and closing out a tenancy. Each role has a workspace for the records and tasks it is responsible for.
 
-[What you can do](#what-you-can-do) · [Run locally](#run-locally) · [Screenshot gallery](#screenshot-gallery) · [Verification](#verification)
+[Features](#features) · [Run locally](#run-locally) · [Screenshot gallery](#screenshot-gallery) · [Architecture](#architecture) · [Verification](#verification)
 
 <a href="docs/assets/screenshots/02-landlord-overview.webp"><img src="docs/assets/screenshots/02-landlord-overview.webp" width="700" alt="SmartRent landlord dashboard showing tasks, room status, collections, and outstanding balances"></a>
 
-*Landlord dashboard with sample data.*
+*Landlord dashboard with sample data. Select the image to view it at full size.*
 
-## What you can do
+## Features
 
-| Role | Main workflows |
+| Workspace | What you can do |
 | --- | --- |
-| **Landlord** | Manage properties, rooms, and tenant profiles; prepare leases and handle deposits, renewals, and move-out; record utility readings, issue invoices, and reconcile received payments; assign repairs and review work. |
-| **Tenant** | View leases, invoices, and utility usage; submit transfer details; report issues with photos, coordinate repair appointments, and confirm the result or request further work. |
-| **Technician** | View assigned jobs, submit repair reports with photos and costs, and track payments recorded by the landlord. |
+| **Landlord** | Manage properties, rooms, and tenant profiles. Prepare leases, track deposits, and handle renewals and move-out. Record meter readings, issue invoices, reconcile payments, and oversee repairs. |
+| **Tenant** | Review leases, bills, and utility usage. Share transfer details, report issues with photos, coordinate repair appointments, and confirm whether the issue was resolved. |
+| **Maintenance technician** | See assigned jobs, submit reports with photos and costs, and track repair payments recorded by the landlord. |
 
-**Repair workflow:** tenant reports an issue → landlord assigns it → technician submits a report → landlord reviews the work → tenant confirms the result. The landlord then records any eligible repair payment made outside SmartRent. Invoice and deposit QR codes assist bank transfers; the landlord confirms received funds.
+**Repairs.** A tenant reports an issue, the landlord assigns it, and the technician documents the work. The landlord reviews the report before the tenant accepts the repair or asks for further work. The history stays with the request.
 
-**Optional Gemini assistance** suggests how to classify a repair request, explains billing details, or drafts text for review. The backend checks access and sends only the relevant context. Users confirm submissions and payments; manual workflows remain available when AI is unavailable.
+**Payments.** Invoice and deposit QR codes provide bank transfer details. The landlord records funds received and any eligible transfers made to technicians. SmartRent tracks these payments; the bank moves the money.
 
-SmartRent is designed for existing rental operations. Accounts are provided internally; there is no public registration or rental marketplace.
+**AI assistance.** Optional Gemini features suggest a repair category and priority, explain bills, and draft messages for review. The backend checks access to the relevant records before sharing context. Users review suggestions and can complete the same tasks manually when AI is unavailable.
+
+SmartRent is an internal application for existing rental operations. Accounts are provided by the operator; public registration and rental listings are outside its scope.
 
 ## Run locally
 
-Use **Java 21**, **Node.js 22 with npm**, and **Docker Compose**. On `main`, Compose runs PostgreSQL; Spring Boot and Vite run separately.
+You'll need **Java 21**, **Node.js 22 with npm**, and **Docker Compose**. On `main`, Docker Compose runs PostgreSQL. Run the Spring Boot API and Vite frontend in separate terminals.
 
-1. Follow the [backend setup guide](backend/README.md#local-database-and-normal-application-startup) to configure `.env` and JWT keys, start PostgreSQL, and launch the API on port `8080`. Back up an existing database before applying migrations.
-2. Open a second terminal at the repository root and start the web app:
+1. **Configure the project.** Clone the repository. Follow the [backend setup guide](backend/README.md#local-database-and-normal-application-startup) to configure `.env` and generate local JWT keys. If you already have a database, follow the [backup instructions](backend/README.md#back-up-a-retained-database-before-applying-pending-migrations) before starting the API with pending migrations.
+2. **Start PostgreSQL and the API.** From the repository root, start PostgreSQL. Then follow the backend guide to load the settings and launch the API on port `8080`.
+
+   ```sh
+   docker compose up -d --wait postgres
+   ```
+
+3. **Start the web app.** Open another terminal at the repository root:
 
    ```sh
    cd frontend
    npm ci
    npm run dev
    ```
-3. Open [http://127.0.0.1:5173](http://127.0.0.1:5173). On a fresh development database, use the [opt-in test account setup](backend/README.md#explicit-devtest-account-provisioning--b01c6-04). No Gemini key is needed for the core workflows.
+4. **Sign in.** Open [http://127.0.0.1:5173](http://127.0.0.1:5173). If you're using a fresh development database, follow the [test account setup](backend/README.md#explicit-devtest-account-provisioning--b01c6-04). The main workflows run without a Gemini API key.
 
 ## Screenshot gallery
 
-Expand a role and click a preview to see it full size. Screenshots use sample data and illustrative QR codes. Simulated AI results are labeled. Screens marked *Local preview* show work outside the current `main` release.
+Expand a section to browse the screens, then select any image to view it at full size. The gallery uses sample data and illustrative QR codes. AI simulations and previews of features outside the current `main` release are labeled.
 
 <details>
 <summary>Sign-in and Account</summary>
@@ -111,38 +119,41 @@ Expand a role and click a preview to see it full size. Screenshots use sample da
 
 </details>
 
-## Architecture and stack
+## Architecture
 
-| Layer | Technology |
+The React frontend calls a REST API served by a single Spring Boot application. Backend modules own their business rules and data access. The API checks both the user's role and their access to each record; Gemini requests go through a dedicated backend adapter.
+
+| Area | Technology |
 | --- | --- |
-| Web app | React, TypeScript, Vite, Tailwind CSS |
-| API | Java 21, Spring Boot 3, Spring Security, JWT |
-| Data | PostgreSQL, Spring Data JPA, Flyway |
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Backend | Java 21, Spring Boot 3, Spring Security, JWT |
+| Persistence | PostgreSQL, Spring Data JPA, Flyway |
 | AI | Gemini API through a backend adapter |
-| Verification | JUnit, Mockito, Testcontainers, Vitest, Playwright, GitHub Actions |
+| Testing | JUnit, Mockito, Testcontainers, Vitest, Playwright |
+| Development and CI | Docker Compose, GitHub Actions |
 
-The React app uses a REST API backed by a single modular Spring Boot application. The backend enforces role and record access, owns database writes, and mediates all Gemini calls.
+See the [architecture guide](docs/chapter-05-software-architecture/01-architecture-design.md) for module boundaries and design decisions.
 
 ## Verification
 
-The internal workflows are implemented on `main`. The [selected release report](docs/ai-evidence/selected-release.md) records backend and frontend suites plus six browser journeys against disposable PostgreSQL, with four verified database restores. Those results use synthetic data; production deployment, live bank transfers, and live Gemini were outside that verification.
+The [release verification report](docs/ai-evidence/selected-release.md) records 241 passing backend tests, 176 frontend tests, and 20 browser scenarios with mocked APIs. It also documents six browser journeys against a running backend and disposable PostgreSQL databases, plus four successful database restores. The release checks used synthetic data; they did not include live bank transfers, live Gemini, or production acceptance.
 
 | Check | Run locally |
 | --- | --- |
-| Backend tests and PostgreSQL integration | In `backend/`: `./mvnw --batch-mode --no-transfer-progress verify` |
-| Frontend checks | In `frontend/` after `npm ci`: `npm run lint && npm run test:run && npm run build` |
-| Browser and database recovery | From the repository root: `python3 scripts/verify-synthetic.py`; see the [acceptance workflow](.github/workflows/synthetic-acceptance.yml) for prerequisites. |
+| Backend and PostgreSQL integration | In `backend/`: `./mvnw --batch-mode --no-transfer-progress verify` |
+| Frontend lint, tests, and build | In `frontend/` after `npm ci`: `npm run lint && npm run test:run && npm run build` |
+| Browser journeys and backup recovery | From the repository root: `python3 scripts/verify-synthetic.py`. See the [acceptance workflow](.github/workflows/synthetic-acceptance.yml) for prerequisites. |
 
 See [GitHub Actions](https://github.com/aanhtuan/SmartRent/actions) for hosted runs.
 
 ## Documentation
 
-| Topic | Guide |
+| Topic | Guides |
 | --- | --- |
-| Local setup | [Backend](backend/README.md) · [Frontend](frontend/README.md) |
-| Rental and repair workflows | [Internal operations](docs/internal-operations-plan.md) · [Technician guide](docs/technician-pilot-guide.md) |
-| Design and API | [Architecture](docs/chapter-05-software-architecture/01-architecture-design.md) · [API contracts](design/api/README.md) · [Database design](design/database/README.md) |
-| Project and contribution | [Roadmap](docs/project-roadmap.md) · [Repository instructions](AGENTS.md) · [Development workflow](docs/agent-workflow.md) |
+| Setup and troubleshooting | [Backend guide](backend/README.md) · [Frontend guide](frontend/README.md) |
+| Rental and repair workflows | [Internal operations plan](docs/internal-operations-plan.md) · [Technician guide](docs/technician-pilot-guide.md) |
+| API and data model | [API contracts](design/api/README.md) · [Database design](design/database/README.md) |
+| Project and contributions | [Roadmap](docs/project-roadmap.md) · [Repository instructions](AGENTS.md) · [Development workflow](docs/agent-workflow.md) |
 | CS2028 project evidence | [Implementation backlog](docs/chapter-06-ai-programming/implementation-backlog.md) · [Verification and AI evidence](docs/ai-evidence/README.md) |
 
 No project-wide license is currently declared.

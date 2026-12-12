@@ -13,7 +13,7 @@ SmartRent brings rental records, maintenance workflows, and tenant communication
 ## Contents
 
 - [Overview](#overview)
-- [Ảnh giao diện SmartRent](#ảnh-giao-diện-smartrent)
+- [SmartRent Interface Screenshots](#smartrent-interface-screenshots)
 - [Implementation status](#implementation-status)
 - [Product capabilities](#product-capabilities)
 - [Technology stack](#technology-stack)
@@ -39,68 +39,68 @@ Landlords and property managers are the management users; tenants access their o
 
 The backend now supports authentication, owner-scoped rental resources, billing, maintenance, notifications and read-only AI assistance. It can be exercised through HTTP tests and local API clients. Frontend implementation is deliberately deferred; live AI is disabled by default.
 
-## Ảnh giao diện SmartRent
+## SmartRent Interface Screenshots
 
-Ảnh chụp trực tiếp từ giao diện SmartRent bản vận hành nội bộ chạy cục bộ với dữ liệu giả lập cho cả ba vai trò. Các ảnh có kết quả AI mô phỏng được ghi chú riêng. Mã QR trong bộ ảnh chỉ dùng để minh họa.
+These screenshots show SmartRent's Vietnamese interface running locally with sample data for all three roles. Simulated AI results are labeled, and QR codes are for illustration only.
 
-Bấm vào ảnh để xem kích thước đầy đủ.
+Click any preview to open the full-size image.
 
-### Đăng nhập và tài khoản
+### Sign-in and Account
 
-| Màn hình | Xem trước |
+| Screen | Preview |
 | --- | :---: |
-| **Đăng nhập nội bộ** — Một màn hình đăng nhập cho chủ trọ, người thuê và thợ sửa chữa. | <a href="docs/assets/screenshots/01-sign-in.webp"><img src="docs/assets/screenshots/01-sign-in.webp" width="440" alt="Đăng nhập nội bộ"></a> |
-| **Hồ sơ và tài khoản** — Xem thông tin cá nhân và mở chức năng đổi mật khẩu. | <a href="docs/assets/screenshots/35-account-profile.webp"><img src="docs/assets/screenshots/35-account-profile.webp" width="440" alt="Hồ sơ và tài khoản"></a> |
+| **Internal Sign-in** — One sign-in screen for landlords, tenants, and maintenance technicians. | <a href="docs/assets/screenshots/01-sign-in.webp"><img src="docs/assets/screenshots/01-sign-in.webp" width="440" alt="Internal Sign-in"></a> |
+| **Account Profile** — View your profile and open the password change form. | <a href="docs/assets/screenshots/35-account-profile.webp"><img src="docs/assets/screenshots/35-account-profile.webp" width="440" alt="Account Profile"></a> |
 
-### Không gian chủ trọ
+### Landlord Workspace
 
-| Màn hình | Xem trước |
+| Screen | Preview |
 | --- | :---: |
-| **Tổng quan vận hành** — Việc cần làm, tình trạng phòng, tiền thu và công nợ. | <a href="docs/assets/screenshots/02-landlord-overview.webp"><img src="docs/assets/screenshots/02-landlord-overview.webp" width="440" alt="Tổng quan vận hành"></a> |
-| **Thống kê quản lý** — Biểu đồ tiền thu theo tháng, tỷ lệ lấp đầy và công nợ theo phòng. | <a href="docs/assets/screenshots/03-landlord-statistics.webp"><img src="docs/assets/screenshots/03-landlord-statistics.webp" width="440" alt="Thống kê quản lý"></a> |
-| **Danh sách nhà trọ** — Quản lý các khu trọ, địa chỉ và trạng thái hoạt động. | <a href="docs/assets/screenshots/04-landlord-properties.webp"><img src="docs/assets/screenshots/04-landlord-properties.webp" width="440" alt="Danh sách nhà trọ"></a> |
-| **Chi tiết khu trọ** — Danh sách phòng trong khu, giá thuê, diện tích và số người tối đa. | <a href="docs/assets/screenshots/05-landlord-property-detail.webp"><img src="docs/assets/screenshots/05-landlord-property-detail.webp" width="440" alt="Chi tiết khu trọ"></a> |
-| **Quản lý phòng trọ** — Lọc theo khu và tình trạng; mở nhanh hợp đồng hoặc ghi điện nước. | <a href="docs/assets/screenshots/06-landlord-rooms.webp"><img src="docs/assets/screenshots/06-landlord-rooms.webp" width="440" alt="Quản lý phòng trọ"></a> |
-| **Tài khoản người thuê** — Tìm hồ sơ, cấp tài khoản, khóa tài khoản và đặt lại mật khẩu. | <a href="docs/assets/screenshots/07-landlord-tenants.webp"><img src="docs/assets/screenshots/07-landlord-tenants.webp" width="440" alt="Tài khoản người thuê"></a> |
-| **Danh sách hợp đồng** — Lọc trạng thái, xem giá thuê, tiền cọc và mở văn bản hợp đồng. | <a href="docs/assets/screenshots/08-landlord-contracts.webp"><img src="docs/assets/screenshots/08-landlord-contracts.webp" width="440" alt="Danh sách hợp đồng"></a> |
-| **Văn bản hợp đồng** — Xem điều khoản, chữ ký và tùy chọn in hoặc lưu PDF. | <a href="docs/assets/screenshots/09-landlord-contract-document.webp"><img src="docs/assets/screenshots/09-landlord-contract-document.webp" width="440" alt="Văn bản hợp đồng"></a> |
-| **Tiền cọc và bàn giao** — Theo dõi tiền cọc, gửi hai bên xác nhận và tiến hành bàn giao. | <a href="docs/assets/screenshots/17-landlord-contract-lifecycle.webp"><img src="docs/assets/screenshots/17-landlord-contract-lifecycle.webp" width="440" alt="Tiền cọc và bàn giao"></a> |
-| **Gia hạn và trả phòng** — Lập hợp đồng kế tiếp hoặc đề xuất biên bản trả phòng, hoàn cọc và khấu trừ. | <a href="docs/assets/screenshots/37-landlord-checkout.webp"><img src="docs/assets/screenshots/37-landlord-checkout.webp" width="440" alt="Gia hạn và trả phòng"></a> |
-| **Ghi điện nước** — Nhập chỉ số từng phòng theo kỳ và tạo hóa đơn nháp từ chỉ số đã lưu. | <a href="docs/assets/screenshots/10-landlord-utilities.webp"><img src="docs/assets/screenshots/10-landlord-utilities.webp" width="440" alt="Ghi điện nước"></a> |
-| **Hóa đơn và công nợ** — Theo dõi hạn trả, số đã thu và số còn nợ theo từng khoản. | <a href="docs/assets/screenshots/11-landlord-invoices.webp"><img src="docs/assets/screenshots/11-landlord-invoices.webp" width="440" alt="Hóa đơn và công nợ"></a> |
-| **Đối soát hóa đơn** — Ghi nhận tiền thực nhận và phân bổ vào tiền phòng, điện, nước hoặc dịch vụ. | <a href="docs/assets/screenshots/36-landlord-invoice-reconciliation.webp"><img src="docs/assets/screenshots/36-landlord-invoice-reconciliation.webp" width="440" alt="Đối soát hóa đơn"></a> |
-| **Quản lý yêu cầu sửa chữa** — Lọc sự cố theo trạng thái, xem mức ưu tiên và tiếp nhận yêu cầu. | <a href="docs/assets/screenshots/12-landlord-maintenance.webp"><img src="docs/assets/screenshots/12-landlord-maintenance.webp" width="440" alt="Quản lý yêu cầu sửa chữa"></a> |
-| **Quản lý thợ sửa chữa** — Cấp tài khoản thợ, xem danh sách và khóa quyền truy cập khi cần. | <a href="docs/assets/screenshots/13-landlord-technicians.webp"><img src="docs/assets/screenshots/13-landlord-technicians.webp" width="440" alt="Quản lý thợ sửa chữa"></a> |
-| **Phân công và báo cáo** — Giao hoặc chuyển việc cho thợ, kèm hướng dẫn xử lý. | <a href="docs/assets/screenshots/15-landlord-repair-assignment.webp"><img src="docs/assets/screenshots/15-landlord-repair-assignment.webp" width="440" alt="Phân công và báo cáo"></a> |
-| **Ghi nhận phí sửa chữa** — Xem kết quả nghiệm thu, chi phí và QR mẫu trước khi xác nhận khoản chuyển cho thợ. | <a href="docs/assets/screenshots/31-landlord-repair-payment.webp"><img src="docs/assets/screenshots/31-landlord-repair-payment.webp" width="440" alt="Ghi nhận phí sửa chữa"></a> |
-| **Thông báo cho chủ trọ** — Mở trực tiếp hợp đồng hoặc yêu cầu sửa chữa từ thông báo. | <a href="docs/assets/screenshots/14-landlord-notifications.webp"><img src="docs/assets/screenshots/14-landlord-notifications.webp" width="440" alt="Thông báo cho chủ trọ"></a> |
-| **AI tóm tắt công việc** — Gợi ý hồ sơ cần kiểm tra và dẫn đến hồ sơ gốc. *Kết quả AI mô phỏng.* | <a href="docs/assets/screenshots/16-landlord-work-inbox-ai.webp"><img src="docs/assets/screenshots/16-landlord-work-inbox-ai.webp" width="440" alt="AI tóm tắt công việc"></a> |
+| **Operations Overview** — See tasks, room status, collections, and outstanding balances at a glance. | <a href="docs/assets/screenshots/02-landlord-overview.webp"><img src="docs/assets/screenshots/02-landlord-overview.webp" width="440" alt="Operations Overview"></a> |
+| **Management Analytics** — Compare monthly collections, occupancy, and outstanding balances by room. | <a href="docs/assets/screenshots/03-landlord-statistics.webp"><img src="docs/assets/screenshots/03-landlord-statistics.webp" width="440" alt="Management Analytics"></a> |
+| **Property List** — Manage rental properties, addresses, and operating status. | <a href="docs/assets/screenshots/04-landlord-properties.webp"><img src="docs/assets/screenshots/04-landlord-properties.webp" width="440" alt="Property List"></a> |
+| **Property Details** — See the rooms in a property, including rent, floor area, and maximum occupancy. | <a href="docs/assets/screenshots/05-landlord-property-detail.webp"><img src="docs/assets/screenshots/05-landlord-property-detail.webp" width="440" alt="Property Details"></a> |
+| **Room Management** — Filter by property and room status, then jump to a lease or record meter readings. | <a href="docs/assets/screenshots/06-landlord-rooms.webp"><img src="docs/assets/screenshots/06-landlord-rooms.webp" width="440" alt="Room Management"></a> |
+| **Tenant Accounts** — Find tenant profiles, create accounts, lock access, and reset passwords. | <a href="docs/assets/screenshots/07-landlord-tenants.webp"><img src="docs/assets/screenshots/07-landlord-tenants.webp" width="440" alt="Tenant Accounts"></a> |
+| **Lease List** — Filter leases by status, review rent and deposits, and open lease documents. | <a href="docs/assets/screenshots/08-landlord-contracts.webp"><img src="docs/assets/screenshots/08-landlord-contracts.webp" width="440" alt="Lease List"></a> |
+| **Lease Document** — Review lease terms and signatures, then print or save the document as a PDF. | <a href="docs/assets/screenshots/09-landlord-contract-document.webp"><img src="docs/assets/screenshots/09-landlord-contract-document.webp" width="440" alt="Lease Document"></a> |
+| **Deposits and Handover** — Track the deposit, request confirmation from both parties, and proceed with handover. | <a href="docs/assets/screenshots/17-landlord-contract-lifecycle.webp"><img src="docs/assets/screenshots/17-landlord-contract-lifecycle.webp" width="440" alt="Deposits and Handover"></a> |
+| **Renewal and Move-out** — Create a follow-on lease or propose a move-out statement with deposit refunds and deductions. | <a href="docs/assets/screenshots/37-landlord-checkout.webp"><img src="docs/assets/screenshots/37-landlord-checkout.webp" width="440" alt="Renewal and Move-out"></a> |
+| **Utility Meter Readings** — Record readings by room and billing period, then generate draft invoices. | <a href="docs/assets/screenshots/10-landlord-utilities.webp"><img src="docs/assets/screenshots/10-landlord-utilities.webp" width="440" alt="Utility Meter Readings"></a> |
+| **Invoices and Outstanding Balances** — Track due dates, collections, and unpaid amounts by charge. | <a href="docs/assets/screenshots/11-landlord-invoices.webp"><img src="docs/assets/screenshots/11-landlord-invoices.webp" width="440" alt="Invoices and Outstanding Balances"></a> |
+| **Invoice Reconciliation** — Record payments received and allocate them to rent, utilities, or service charges. | <a href="docs/assets/screenshots/36-landlord-invoice-reconciliation.webp"><img src="docs/assets/screenshots/36-landlord-invoice-reconciliation.webp" width="440" alt="Invoice Reconciliation"></a> |
+| **Maintenance Requests** — Filter requests by status, review their priority, and accept new requests. | <a href="docs/assets/screenshots/12-landlord-maintenance.webp"><img src="docs/assets/screenshots/12-landlord-maintenance.webp" width="440" alt="Maintenance Requests"></a> |
+| **Technician Management** — Create technician accounts, view the roster, and lock access when needed. | <a href="docs/assets/screenshots/13-landlord-technicians.webp"><img src="docs/assets/screenshots/13-landlord-technicians.webp" width="440" alt="Technician Management"></a> |
+| **Assignments and Reports** — Assign or reassign a job and include instructions for the technician. | <a href="docs/assets/screenshots/15-landlord-repair-assignment.webp"><img src="docs/assets/screenshots/15-landlord-repair-assignment.webp" width="440" alt="Assignments and Reports"></a> |
+| **Repair Payment Records** — Review the tenant's confirmation, repair cost, and sample QR code before recording a transfer. | <a href="docs/assets/screenshots/31-landlord-repair-payment.webp"><img src="docs/assets/screenshots/31-landlord-repair-payment.webp" width="440" alt="Repair Payment Records"></a> |
+| **Landlord Notifications** — Open leases or maintenance requests directly from a notification. | <a href="docs/assets/screenshots/14-landlord-notifications.webp"><img src="docs/assets/screenshots/14-landlord-notifications.webp" width="440" alt="Landlord Notifications"></a> |
+| **AI Work Summary** — See which records need attention and open the source records. *Simulated AI output.* | <a href="docs/assets/screenshots/16-landlord-work-inbox-ai.webp"><img src="docs/assets/screenshots/16-landlord-work-inbox-ai.webp" width="440" alt="AI Work Summary"></a> |
 
-### Không gian người thuê
+### Tenant Workspace
 
-| Màn hình | Xem trước |
+| Screen | Preview |
 | --- | :---: |
-| **Tổng quan thuê trọ** — Xem việc cần làm, phòng đang thuê, hóa đơn và điện nước tháng này. | <a href="docs/assets/screenshots/18-tenant-overview.webp"><img src="docs/assets/screenshots/18-tenant-overview.webp" width="440" alt="Tổng quan thuê trọ"></a> |
-| **Hợp đồng của tôi** — Xem thời hạn thuê, trạng thái và lịch sử hợp đồng. | <a href="docs/assets/screenshots/19-tenant-contracts.webp"><img src="docs/assets/screenshots/19-tenant-contracts.webp" width="440" alt="Hợp đồng của tôi"></a> |
-| **Hóa đơn của tôi** — Tra cứu các kỳ hóa đơn và số tiền còn phải trả. | <a href="docs/assets/screenshots/20-tenant-invoices.webp"><img src="docs/assets/screenshots/20-tenant-invoices.webp" width="440" alt="Hóa đơn của tôi"></a> |
-| **Chi tiết hóa đơn và QR** — Xem từng khoản thu, công nợ và mã QR minh họa cho chuyển khoản. | <a href="docs/assets/screenshots/21-tenant-invoice-qr.webp"><img src="docs/assets/screenshots/21-tenant-invoice-qr.webp" width="440" alt="Chi tiết hóa đơn và QR"></a> |
-| **Trợ lý AI theo hồ sơ** — Giải thích hóa đơn và đưa bản nháp vào ô soạn để người thuê kiểm tra. *Kết quả AI mô phỏng.* | <a href="docs/assets/screenshots/33-tenant-context-ai.webp"><img src="docs/assets/screenshots/33-tenant-context-ai.webp" width="440" alt="Trợ lý AI theo hồ sơ"></a> |
-| **Thống kê điện nước** — Xem cơ cấu chi phí, so sánh các kỳ và theo dõi mức tiêu thụ. | <a href="docs/assets/screenshots/22-tenant-utilities.webp"><img src="docs/assets/screenshots/22-tenant-utilities.webp" width="440" alt="Thống kê điện nước"></a> |
-| **Gợi ý kiểm tra điện nước** — Các bước kiểm tra cơ bản vẫn hiện khi dịch vụ AI không khả dụng. | <a href="docs/assets/screenshots/34-tenant-utility-fallback.webp"><img src="docs/assets/screenshots/34-tenant-utility-fallback.webp" width="440" alt="Gợi ý kiểm tra điện nước"></a> |
-| **Hồ sơ sửa chữa** — Xem yêu cầu đã gửi hoặc mở biểu mẫu báo sự cố mới. | <a href="docs/assets/screenshots/23-tenant-maintenance.webp"><img src="docs/assets/screenshots/23-tenant-maintenance.webp" width="440" alt="Hồ sơ sửa chữa"></a> |
-| **Báo sự cố với gợi ý AI** — Xem trước loại sự cố, mức ưu tiên và câu hỏi bổ sung trước khi gửi. *Kết quả AI mô phỏng.* | <a href="docs/assets/screenshots/24-tenant-maintenance-ai.webp"><img src="docs/assets/screenshots/24-tenant-maintenance-ai.webp" width="440" alt="Báo sự cố với gợi ý AI"></a> |
-| **Lịch hẹn và trao đổi** — Xem lịch đến sửa đã thống nhất và nội dung hai bên trao đổi trong hồ sơ. | <a href="docs/assets/screenshots/26-tenant-repair-coordination.webp"><img src="docs/assets/screenshots/26-tenant-repair-coordination.webp" width="440" alt="Lịch hẹn và trao đổi"></a> |
-| **Nghiệm thu sửa chữa** — Xem kết quả và nhật ký, gửi phản hồi, xác nhận đã giải quyết hoặc yêu cầu sửa tiếp. | <a href="docs/assets/screenshots/27-tenant-repair-acceptance.webp"><img src="docs/assets/screenshots/27-tenant-repair-acceptance.webp" width="440" alt="Nghiệm thu sửa chữa"></a> |
-| **Thông báo cho người thuê** — Nhận thông báo hóa đơn và cảnh báo khi mức dùng điện nước tăng cao. | <a href="docs/assets/screenshots/25-tenant-notifications.webp"><img src="docs/assets/screenshots/25-tenant-notifications.webp" width="440" alt="Thông báo cho người thuê"></a> |
+| **Tenant Overview** — See tasks, your current room, invoices, and this month's utility usage. | <a href="docs/assets/screenshots/18-tenant-overview.webp"><img src="docs/assets/screenshots/18-tenant-overview.webp" width="440" alt="Tenant Overview"></a> |
+| **My Leases** — Review lease dates, status, and rental history. | <a href="docs/assets/screenshots/19-tenant-contracts.webp"><img src="docs/assets/screenshots/19-tenant-contracts.webp" width="440" alt="My Leases"></a> |
+| **My Invoices** — Browse invoices by period and see how much is still due. | <a href="docs/assets/screenshots/20-tenant-invoices.webp"><img src="docs/assets/screenshots/20-tenant-invoices.webp" width="440" alt="My Invoices"></a> |
+| **Invoice Details and QR Code** — Review itemized charges, the outstanding balance, and a sample bank transfer QR code. | <a href="docs/assets/screenshots/21-tenant-invoice-qr.webp"><img src="docs/assets/screenshots/21-tenant-invoice-qr.webp" width="440" alt="Invoice Details and QR Code"></a> |
+| **AI Assistant for Invoices** — Get an invoice explanation and move a draft reply into the message editor for review. *Simulated AI output.* | <a href="docs/assets/screenshots/33-tenant-context-ai.webp"><img src="docs/assets/screenshots/33-tenant-context-ai.webp" width="440" alt="AI Assistant for Invoices"></a> |
+| **Utility Analytics** — See the cost breakdown, compare billing periods, and track usage. | <a href="docs/assets/screenshots/22-tenant-utilities.webp"><img src="docs/assets/screenshots/22-tenant-utilities.webp" width="440" alt="Utility Analytics"></a> |
+| **Utility Troubleshooting** — Follow basic checks even when the AI service is unavailable. | <a href="docs/assets/screenshots/34-tenant-utility-fallback.webp"><img src="docs/assets/screenshots/34-tenant-utility-fallback.webp" width="440" alt="Utility Troubleshooting"></a> |
+| **My Maintenance Requests** — Review previous requests or open the form to report a new issue. | <a href="docs/assets/screenshots/23-tenant-maintenance.webp"><img src="docs/assets/screenshots/23-tenant-maintenance.webp" width="440" alt="My Maintenance Requests"></a> |
+| **AI-assisted Issue Reporting** — Preview the suggested category, priority, and follow-up questions before submitting. *Simulated AI output.* | <a href="docs/assets/screenshots/24-tenant-maintenance-ai.webp"><img src="docs/assets/screenshots/24-tenant-maintenance-ai.webp" width="440" alt="AI-assisted Issue Reporting"></a> |
+| **Repair Appointments and Messages** — Review the agreed repair appointment and messages exchanged in the request. | <a href="docs/assets/screenshots/26-tenant-repair-coordination.webp"><img src="docs/assets/screenshots/26-tenant-repair-coordination.webp" width="440" alt="Repair Appointments and Messages"></a> |
+| **Repair Confirmation** — Review the outcome and work log, leave feedback, and confirm the repair or request more work. | <a href="docs/assets/screenshots/27-tenant-repair-acceptance.webp"><img src="docs/assets/screenshots/27-tenant-repair-acceptance.webp" width="440" alt="Repair Confirmation"></a> |
+| **Tenant Notifications** — Receive invoice notices and alerts when utility usage rises sharply. | <a href="docs/assets/screenshots/25-tenant-notifications.webp"><img src="docs/assets/screenshots/25-tenant-notifications.webp" width="440" alt="Tenant Notifications"></a> |
 
-### Không gian thợ sửa chữa
+### Technician Workspace
 
-| Màn hình | Xem trước |
+| Screen | Preview |
 | --- | :---: |
-| **Việc của tôi** — Xem công việc được giao trên điện thoại, kèm khu trọ và phòng cần sửa. | <a href="docs/assets/screenshots/28-technician-jobs.webp"><img src="docs/assets/screenshots/28-technician-jobs.webp" width="240" alt="Việc của tôi"></a> |
-| **Báo cáo kết quả sửa chữa** — Nhập công việc đã làm, đính kèm ảnh, báo chi phí và cung cấp QR mẫu. | <a href="docs/assets/screenshots/29-technician-report.webp"><img src="docs/assets/screenshots/29-technician-report.webp" width="240" alt="Báo cáo kết quả sửa chữa"></a> |
-| **Chi phí và thanh toán** — Xem khoản đã báo, trạng thái thanh toán và mã giao dịch chủ trọ ghi nhận. | <a href="docs/assets/screenshots/30-technician-payment-history.webp"><img src="docs/assets/screenshots/30-technician-payment-history.webp" width="240" alt="Chi phí và thanh toán"></a> |
-| **Thông báo cho thợ** — Theo dõi công việc mới, phản hồi báo cáo và cập nhật thanh toán. | <a href="docs/assets/screenshots/32-technician-notifications.webp"><img src="docs/assets/screenshots/32-technician-notifications.webp" width="240" alt="Thông báo cho thợ"></a> |
+| **My Jobs** — View assigned jobs on a phone, including the property and room that need service. | <a href="docs/assets/screenshots/28-technician-jobs.webp"><img src="docs/assets/screenshots/28-technician-jobs.webp" width="240" alt="My Jobs"></a> |
+| **Repair Report** — Describe the work, attach photos, enter the cost, and provide a sample QR code. | <a href="docs/assets/screenshots/29-technician-report.webp"><img src="docs/assets/screenshots/29-technician-report.webp" width="240" alt="Repair Report"></a> |
+| **Costs and Payments** — Track reported costs, payment status, and the transfer reference recorded by the landlord. | <a href="docs/assets/screenshots/30-technician-payment-history.webp"><img src="docs/assets/screenshots/30-technician-payment-history.webp" width="240" alt="Costs and Payments"></a> |
+| **Technician Notifications** — Follow new assignments, feedback on reports, and payment updates. | <a href="docs/assets/screenshots/32-technician-notifications.webp"><img src="docs/assets/screenshots/32-technician-notifications.webp" width="240" alt="Technician Notifications"></a> |
 
 ## Implementation status
 

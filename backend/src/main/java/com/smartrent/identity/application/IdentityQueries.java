@@ -25,4 +25,9 @@ public class IdentityQueries {
   public Account active(UUID id) {
     return accounts.findById(id).filter(Account::active).orElseThrow(ApiFailure::unauthenticated);
   }
+
+  @Transactional(readOnly = true)
+  public String email(UUID id) {
+    return active(id).email();
+  }
 }

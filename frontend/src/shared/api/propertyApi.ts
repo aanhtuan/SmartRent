@@ -1,5 +1,12 @@
 import { apiClient } from './client';
-import { PageResponse, PaginationParams, Property, PropertyCreateRequest, PropertyUpdateRequest } from '../types';
+import {
+  PageResponse,
+  PaginationParams,
+  Property,
+  PropertyChangeHistoryEntry,
+  PropertyCreateRequest,
+  PropertyUpdateRequest,
+} from '../types';
 
 export const propertyApi = {
   list: async (params?: PaginationParams): Promise<PageResponse<Property>> => {
@@ -16,6 +23,22 @@ export const propertyApi = {
     return apiClient<Property>(`/api/properties/${id}`, {
       method: 'GET',
     });
+  },
+
+  listHistory: async (
+    id: string,
+    params?: PaginationParams
+  ): Promise<PageResponse<PropertyChangeHistoryEntry>> => {
+    return apiClient<PageResponse<PropertyChangeHistoryEntry>>(
+      `/api/properties/${id}/history`,
+      {
+        method: 'GET',
+        params: {
+          page: params?.page ?? 1,
+          page_size: params?.page_size ?? 20,
+        },
+      }
+    );
   },
 
   create: async (data: PropertyCreateRequest): Promise<Property> => {

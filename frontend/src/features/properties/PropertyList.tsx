@@ -58,8 +58,9 @@ export const PropertyList: React.FC = () => {
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: PropertyUpdateRequest }) =>
       propertyApi.update(id, data),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['properties'] });
+      queryClient.invalidateQueries({ queryKey: ['property-history', variables.id] });
       setEditingProperty(null);
       setDeactivatingProperty(null);
       resetForm();

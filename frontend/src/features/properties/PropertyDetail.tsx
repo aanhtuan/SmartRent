@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { propertyApi, roomApi } from '../../shared/api';
 import { RoomAssetModal } from './RoomAssetModal';
+import { PropertyChangeHistory } from './PropertyChangeHistory';
 import { Room, RoomCreateRequest, RoomUpdateRequest } from '../../shared/types';
 import {
   Card,
@@ -212,6 +213,8 @@ export const PropertyDetail: React.FC = () => {
       )}
 
       {/* Rooms Section */}
+      {propertyId && <PropertyChangeHistory propertyId={propertyId} />}
+
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">

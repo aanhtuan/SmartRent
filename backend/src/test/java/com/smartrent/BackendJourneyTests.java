@@ -161,6 +161,88 @@ class BackendJourneyTests {
         .isEqualTo("INACTIVE");
   }
 
+  @Test
+  void propertyHistoryRecordsOnlyActualEditsAndEnforcesOwnership() throws Exception {
+    var owner = login(DevelopmentAccount.LANDLORD_ONE);
+    var other = login(DevelopmentAccount.LANDLORD_TWO);
+    var tenant = login(DevelopmentAccount.TENANT_ONE);
+    var ownerId = success(HttpMethod.GET, "/api/users/me", null, owner, 200).path("id").asText();
+    var property =
+        success(
+                HttpMethod.POST,
+                "/api/properties",
+                Map.of("name", "History building", "address", "Old address"),
+                owner,
+                201)
+            .path("id")
+            .asText();
+
+    assertThat(
+            success(
+                    HttpMethod.GET,
+                    "/api/properties/" + property + "/history",
+                    null,
+                    owner,
+                    200)
+                .path("items")
+                .size())
+        .isZero();
+    success(
+        HttpMethod.PATCH,
+        "/api/properties/" + property,
+        Map.of("name", "Updated building", "address", "New address"),
+        owner,
+        200);
+    success(
+        HttpMethod.PATCH,
+        "/api/properties/" + property,
+        Map.of("name", "Updated building"),
+        owner,
+        200);
+    success(
+        HttpMethod.PATCH,
+        "/api/properties/" + property,
+        Map.of("status", "INACTIVE"),
+        owner,
+        200);
+
+    var history =
+        success(
+            HttpMethod.GET,
+            "/api/properties/" + property + "/history?page_size=20",
+            null,
+            owner,
+            200);
+    assertThat(history.path("items").size()).isEqualTo(2);
+    var newest = history.path("items").get(0);
+    assertThat(newest.path("changed_by_user_id").asText()).isEqualTo(ownerId);
+    assertThat(newest.path("changed_by_email").asText())
+        .isEqualTo(DevelopmentAccount.LANDLORD_ONE.email());
+    assertThat(newest.path("changes").path("status").path("old_value").asText())
+        .isEqualTo("ACTIVE");
+    assertThat(newest.path("changes").path("status").path("new_value").asText())
+        .isEqualTo("INACTIVE");
+
+    var firstEdit = history.path("items").get(1);
+    assertThat(firstEdit.path("changes").path("name").path("old_value").asText())
+        .isEqualTo("History building");
+    assertThat(firstEdit.path("changes").path("name").path("new_value").asText())
+        .isEqualTo("Updated building");
+    assertThat(firstEdit.path("changes").path("address").path("old_value").asText())
+        .isEqualTo("Old address");
+    assertThat(firstEdit.path("changes").path("address").path("new_value").asText())
+        .isEqualTo("New address");
+
+    success(HttpMethod.GET, "/api/properties/" + property + "/history", null, other, 404);
+    success(HttpMethod.GET, "/api/properties/" + property + "/history", null, tenant, 403);
+    success(
+        HttpMethod.GET,
+        "/api/properties/" + property + "/history?page=0",
+        null,
+        owner,
+        400);
+  }
+
   private JsonNode success(HttpMethod method, String path, Object body, String token, int expected)
       throws Exception {
     var r = call(method, path, body, token);
@@ -1137,6 +1219,7 @@ class BackendJourneyTests {
       {"POST", "/api/properties"},
       {"GET", "/api/properties/" + id},
       {"PATCH", "/api/properties/" + id},
+      {"GET", "/api/properties/" + id + "/history"},
       {"GET", "/api/properties/" + id + "/rooms"},
       {"POST", "/api/properties/" + id + "/rooms"},
       {"GET", "/api/rooms/" + id},

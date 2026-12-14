@@ -74,6 +74,26 @@ Indexes: unique `tenant_profiles_user_id_uq (user_id)`; index manager_landlord_i
 
 Indexes: `properties_owner_user_id_idx (owner_user_id)` supports managed-property authorization/listing.
 
+## 3.1 `property_change_history`
+
+**Purpose:** Append-only record of actual property edits made through the application.
+History reads are scoped to the owning landlord; existing property data is not backfilled.
+
+| Column | Type | Null | Key / constraint | Default |
+|---|---|---:|---|---|
+| `id` | `uuid` | No | PK | Backend-generated |
+| `property_id` | `uuid` | No | FK → `properties.id`, `ON DELETE RESTRICT` | — |
+| `changed_by_user_id` | `uuid` | No | FK → `users.id`, `ON DELETE RESTRICT` | — |
+| `changed_by_email` | `varchar(320)` | No | Authenticated editor email snapshot | — |
+| `name_before`, `name_after` | `varchar(200)` | Yes | Both null or both present | `NULL` |
+| `address_before`, `address_after` | `text` | Yes | Both null or both present | `NULL` |
+| `status_before`, `status_after` | `text` | Yes | Both null or both present | `NULL` |
+| `changed_at` | `timestamptz` | No | Server timestamp | `CURRENT_TIMESTAMP` |
+
+At least one before/after pair must be present. The application role receives
+`SELECT, INSERT` only. Indexes: `(property_id, changed_at DESC, id DESC)` for
+paginated history and `(changed_by_user_id)` for the editor foreign key.
+
 ## 4. `rooms`
 
 **Purpose:** Individually managed rental room within a property.

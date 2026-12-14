@@ -172,7 +172,7 @@ restore into the retained database or run `--clean` as part of this procedure.
 **Delivery verification has not backed up, restored, started or migrated the retained
 local volume.** Automated migration tests use disposable synthetic databases.
 Only after backup verification and operator acceptance should normal application
-startup apply V2–V16. This procedure covers schema evolution on PostgreSQL 17;
+startup apply V2–V17. This procedure covers schema evolution on PostgreSQL 17;
 a PostgreSQL major-version upgrade requires a separate migration/recovery plan.
 
 ## Database responsibilities and evolution
@@ -184,7 +184,8 @@ a PostgreSQL major-version upgrade requires a separate migration/recovery plan.
 - V1 is immutable. V2–V8 add properties, rooms, trusted tenant assignment/profiles,
   contracts, payments, maintenance and notifications. V9 strengthens cancellation
   integrity without rewriting an already exercised V7. V16 adds append-only
-  maintenance work logs with application-role SELECT/INSERT only.
+  maintenance work logs and V17 adds append-only property change history, both
+  with application-role SELECT/INSERT only.
 - No arbitrary backfill assigns existing users to landlords. Nullable trusted
   assignment is populated only through the explicit development utility below or
   a separately authorized operational process. No public assignment endpoint exists.
@@ -229,7 +230,7 @@ public registration, refresh, logout or generic user-administration endpoint.
 
 ## API behavior and security
 
-All 33 business routes are listed in [API contracts](../design/api/README.md).
+Business routes are listed in [API contracts](../design/api/README.md).
 Login and status-only health are public. Other `/api` routes require bearer JWT,
 then backend role and owner/relationship checks. Inactive accounts fail on each
 protected request. CORS uses exact configured origins, no credentials/wildcards.

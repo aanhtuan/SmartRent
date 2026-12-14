@@ -4,7 +4,7 @@
 
 SmartRent brings rental records, maintenance workflows, and tenant communication into one system. Its approved design combines a modular Spring Boot backend, a React frontend, PostgreSQL, and Gemini assistance behind a backend-controlled AI boundary.
 
-> **Development status:** C6-01/C6-03 are merged through PR #9/#10. The local backend-first working tree now implements B01–B15 (33 business REST routes) with PostgreSQL migrations V1–V9. Final local stabilization results and remaining release gates are in [backend completion evidence](docs/ai-evidence/backend-completion.md). These changes are committed locally on `feature/backend-completion`; hosted CI at this revision, live Gemini evaluation, frontend and deployment remain pending.
+> **Development status:** This checkout adds property change history through migration V17 and an owner-scoped API. The feature is uncommitted; existing backend stabilization results in [backend completion evidence](docs/ai-evidence/backend-completion.md) predate this change. PostgreSQL integration tests for this feature require Docker, which was unavailable during implementation.
 
 [Roadmap](docs/project-roadmap.md) · [Backend guide](backend/README.md) · [Implementation backlog](docs/chapter-06-ai-programming/implementation-backlog.md) · [API contracts](design/api/README.md)
 
@@ -57,11 +57,12 @@ Backend verification does not complete frontend/full-stack course gates. The PO 
 
 ## Product capabilities
 
-These are implemented backend capabilities, grouped by user outcome; a user interface and live AI quality evaluation remain deferred.
+These are implemented backend capabilities, grouped by user outcome; frontend release gates and live AI quality evaluation are tracked separately.
 
 | Capability | Intended experience |
 |---|---|
 | Property and occupancy management | Manage properties, rooms, tenant profiles and rental contracts within an authorized management scope. |
+| Property change history | Property owners can review who changed a property's name, address or status, when it changed, and the before/after values. |
 | Rent tracking | Create and view rent records and payment status; no banking integration or AI transaction confirmation. |
 | Tenant self-service | View authorized rental information, submit maintenance requests and follow their status. |
 | Maintenance operations | Review requests, manage permitted status transitions and notify relevant users. |
@@ -79,7 +80,7 @@ Versions are shown only where pinned or resolved in the current increment. Plann
 | Frontend | React, TypeScript, Vite, Tailwind CSS | Planned |
 | Backend | Java 21, Spring Boot **3.5.16**, Spring MVC | Implemented backend; [Maven configuration](backend/pom.xml) |
 | Security | Spring Security **6.5.11**, JWT | RS256 JWT, 30-minute TTL, Argon2id and backend authorization |
-| Persistence | PostgreSQL, Spring Data JPA, Hibernate, Flyway | PostgreSQL 17.11, Hibernate 6.6.53.Final, JDBC 42.7.14, Flyway 11.7.2; nine forward migrations |
+| Persistence | PostgreSQL, Spring Data JPA, Hibernate, Flyway | PostgreSQL 17.11, Hibernate 6.6.53.Final, JDBC 42.7.14, Flyway 11.7.2; sixteen forward migrations |
 | Application AI | Gemini API through a backend AI Adapter | v1beta generateContent / pinned working-baseline model gemini-3.8-flash; live disabled |
 | Backend testing | JUnit Jupiter **5.12.2**, Mockito **5.17.0**, Testcontainers | JUnit/Mockito supplied by Boot; Testcontainers 1.21.4 PostgreSQL tests implemented |
 | Frontend/E2E testing | Vitest, Playwright | Planned |
@@ -248,7 +249,7 @@ Frontend setup remains planned under C6-02. Normal startup runs the forward Flyw
 
 ## API overview
 
-**Available locally:** status-only health, login/me, Property/Room, Tenant Profile,
+**Available locally:** status-only health, login/me, Property management/change history, Room, Tenant Profile,
 Contract/Payment, Maintenance preview/confirm/lifecycle/reclassification,
 recipient-scoped notifications and read-only Assistant. Protected operations use
 RS256 bearer JWT, server-side role/ownership checks and the documented JSON error envelope.
@@ -257,7 +258,7 @@ RS256 bearer JWT, server-side role/ownership checks and the documented JSON erro
 | Contract | Implemented backend resources |
 |---|---|
 | [Authentication and identity](design/api/authentication-api.md) | Login, current user, Tenant Profile and authorized read-only Assistant |
-| [Property](design/api/property-api.md) / [Room](design/api/room-api.md) | Rental property and room management |
+| [Property](design/api/property-api.md) / [Room](design/api/room-api.md) | Rental property, property change history and room management |
 | [Contract](design/api/contract-api.md) / [Payment](design/api/payment-api.md) | Rental agreements and rent tracking |
 | [Maintenance](design/api/maintenance-api.md) | Request lifecycle, AI preview/confirmation and reclassification |
 | [Notification](design/api/notification-api.md) | Recipient-scoped in-app notifications |

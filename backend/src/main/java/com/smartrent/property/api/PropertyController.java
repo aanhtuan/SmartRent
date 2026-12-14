@@ -3,6 +3,7 @@ package com.smartrent.property.api;
 import com.smartrent.identity.application.Actor;
 import com.smartrent.property.application.*;
 import com.smartrent.property.domain.Property;
+import com.smartrent.property.domain.PropertyChange;
 import com.smartrent.shared.api.PageResponse;
 import java.util.*;
 import org.springframework.context.annotation.Profile;
@@ -30,8 +31,32 @@ public class PropertyController {
       java.time.Instant createdAt,
       java.time.Instant updatedAt) {}
 
+  public record FieldChangeView(String oldValue, String newValue) {}
+
+  public record ChangeView(
+      UUID id,
+      UUID propertyId,
+      UUID changedByUserId,
+      String changedByEmail,
+      java.time.Instant changedAt,
+      Map<String, FieldChangeView> changes) {}
+
   private View view(Property p) {
     return new View(p.id, p.name, p.address, p.status, p.createdAt, p.updatedAt);
+  }
+
+  private ChangeView changeView(PropertyChange change) {
+    var fields = new LinkedHashMap<String, FieldChangeView>();
+    change.changes.forEach(
+        (field, values) ->
+            fields.put(field, new FieldChangeView(values.oldValue(), values.newValue())));
+    return new ChangeView(
+        change.id,
+        change.propertyId,
+        change.changedByUserId,
+        change.changedByEmail,
+        change.changedAt,
+        fields);
   }
 
   @GetMapping
@@ -51,6 +76,16 @@ public class PropertyController {
   @GetMapping("/{id}")
   Object get(@PathVariable UUID id) {
     return view(access.owned(id, Actor.current()));
+  }
+
+  @GetMapping("/{id}/history")
+  Object history(
+      @PathVariable UUID id,
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(name = "page_size", defaultValue = "20") int size) {
+    var history = service.history(Actor.current(), id, page, size);
+    return new PageResponse<>(
+        history.items().stream().map(this::changeView).toList(), page, size);
   }
 
   @PatchMapping("/{id}")
